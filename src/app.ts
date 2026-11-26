@@ -1,0 +1,151 @@
+import { Hono, type Context } from 'hono';
+import { AccessError, AccessList } from './access.js';
+import { Activity, isLevel } from './activity.js';
+import { authRoutes } from './auth/routes.js';
+import type { SessionUser } from './auth/session.js';
+import type { Config } from './config.js';
+import { ToolError } from './errors.js';
+import { systemScan } from './scan/index.js';
+import type { DiskMeter } from './store/disk.js';
+import type { Tool, ToolContext } from './types.js';
+import { VERSION } from './version.js';
+
+/** Where the page lives; its data comes from `${PAGE}/api/*`. */
+export const PAGE = '/ui/system-scan';
+
+export interface AppOptions {
+  config: Config;
+  fetch?: typeof fetch;
+  /** The scan (tests pass one with fake DNS and sites). */
+  scan?: Tool;
+  /** Run the scan's `start` hook (the server does; tests opt in). */
+  startScan?: boolean;
+  /** The activity log (default: in memory, not on the console). */
+  activity?: Activity;
+  /** Who else may sign in besides the roles (default: an empty list in memory). */
+  access?: AccessList;
+  /** How full the Postgres volume is (default: none). */
+  disk?: DiskMeter | null;
+  /** Request log lines (method, path without query, status, ms). Off in tests. */
+  log?: (line: string) => void;
+}
+
+/**
+ * The service: /health (public), /auth/* (Supertext sign-in), the page at /ui/system-scan and its
+ * data at /ui/system-scan/api/* (session cookie + X-System-Scan-UI header, own origin only).
+ * There is no token API: everything goes through a signed-in person.
+ */
+export function createApp(options: AppOptions) {
+  const { config } = options;
+  const scan = options.scan ?? systemScan;
+  const ctx: ToolContext = {
+    config,
+    fetch: options.fetch ?? fetch,
+    activity: options.activity ?? new Activity({ console: false }),
+    disk: options.disk ?? null,
+  };
+  const access = options.access ?? new AccessList();
+  const app = new Hono();
+
+  // Only method, path and status: never the query, headers (cookies) or bodies.
+  if (options.log) {
+    const log = options.log;
+    app.use('*', async (c, next) => {
+      const started = Date.now();
+      await next();
+      log(`${c.req.method} ${new URL(c.req.url).pathname} ${c.res.status} ${Date.now() - started}ms`);
+    });
+  }
+
+  app.get('/health', (c) => c.json({ status: 'ok', version: VERSION }));
+  app.get('/', (c) => c.redirect(PAGE, 302));
+
+  // The activity log and the database disk, for the Activity tab.
+  const activity = async (c: Context) => {
+    const level = c.req.query('level');
+    const before = c.req.query('before');
+    const result = await ctx.activity.recent({
+      source: c.req.query('source') || undefined,
+      level: isLevel(level) ? level : undefined,
+      before: before && /^\d+$/.test(before) ? Number(before) : undefined,
+      limit: Number(c.req.query('limit') ?? 100) || 100,
+    });
+    let disk = null;
+    try {
+      disk = ctx.disk ? await ctx.disk.measure() : null;
+    } catch {
+      disk = { error: 'The database is not answering.' };
+    }
+    return c.json({ ...result, disk });
+  };
+
+  // Who may sign in besides the roles: the Access tab, SuperAdmins only (the role, see
+  // OIDC_SUPERADMIN_ROLES). Addresses come in the body (the request log has the path), and never go to a log.
+  const adminOnly = (c: Context) => {
+    const u = c.get('uiUser' as never) as SessionUser | undefined;
+    if (!u?.superAdmin) throw new ToolError(403, 'admin_only', 'Only SuperAdmins manage who can sign in.');
+    return { name: u.name ?? 'someone' };
+  };
+  const accessBody = async (c: Context): Promise<unknown> => {
+    const text = await c.req.text();
+    if (text.length > 2000) throw new ToolError(400, 'bad_request', 'Send one entry.');
+    try {
+      return (JSON.parse(text) as { entry?: unknown }).entry;
+    } catch {
+      throw new ToolError(400, 'bad_request', 'Send JSON: {"entry": "ada@supertext.com"}.');
+    }
+  };
+  const accessList = (c: Context) =>
+    c.json({
+      entries: access.list(),
+      settings: { roles: config.oidc?.allowedRoles ?? [], superAdminRoles: config.oidc?.superAdminRoles ?? [], emails: config.oidc?.allowedEmails ?? [] },
+      signIn: !!config.oidc,
+    });
+  const kind = (entry: string) => (entry.startsWith('@') ? 'a domain' : 'an address');
+  const accessRoutes = new Hono();
+  accessRoutes.get('/', (c) => {
+    adminOnly(c);
+    return accessList(c);
+  });
+  accessRoutes.post('/', async (c) => {
+    const who = adminOnly(c);
+    try {
+      const { entry, added } = await access.add(await accessBody(c), who.name);
+      if (added) ctx.activity.info('service', `${who.name} added ${kind(entry.entry)} to the access list (${access.list().length} entries).`);
+    } catch (e) {
+      if (e instanceof AccessError) throw new ToolError(400, e.code, e.message);
+      throw e;
+    }
+    return accessList(c);
+  });
+  accessRoutes.post('/remove', async (c) => {
+    const who = adminOnly(c);
+    const entry = await accessBody(c);
+    if (!(await access.remove(entry))) throw new ToolError(404, 'not_found', 'That entry isn’t on the list.');
+    ctx.activity.info('service', `${who.name} removed ${kind(String(entry))} from the access list (${access.list().length} entries).`);
+    return accessList(c);
+  });
+
+  // Supertext sign-in (OIDC, Person Service).
+  const auth = authRoutes({ config, fetch: ctx.fetch, defaultNext: PAGE, access });
+  app.route('/auth', auth.routes);
+
+  app.use(`${PAGE}/api/*`, auth.requireUiSession);
+  app.get(`${PAGE}/api/activity`, activity);
+  app.route(`${PAGE}/api/access`, accessRoutes);
+  app.route(`${PAGE}/api`, scan.api(ctx));
+  app.route(PAGE, scan.ui(ctx));
+
+  if (options.startScan) {
+    scan.start?.(ctx).catch((error: unknown) => ctx.activity.error(scan.name, `Start failed (${error instanceof Error ? error.name : 'error'}).`));
+  }
+
+  app.notFound((c) => c.json(new ToolError(404, 'not_found', 'No such endpoint.').toJSON(), 404));
+  app.onError((error, c) => {
+    if (error instanceof ToolError) return c.json(error.toJSON(), error.status);
+    // The message may come from a library; log the type only, never the details of a request.
+    console.error(`Unexpected error (${error.name}) on ${c.req.method} ${new URL(c.req.url).pathname}`);
+    return c.json(new ToolError(500, 'internal_error', 'Something went wrong in the System Scan.').toJSON(), 500);
+  });
+  return app;
+}

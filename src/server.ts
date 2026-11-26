@@ -1,0 +1,84 @@
+import { serve } from '@hono/node-server';
+import { AccessList } from './access.js';
+import { Activity } from './activity.js';
+import { createApp } from './app.js';
+import { loadConfig } from './config.js';
+import { PostgresScanStore } from './scan/store.js';
+import { ensureDatabase } from './store/database.js';
+import { PostgresDiskMeter } from './store/disk.js';
+import { importFromToolbox } from './store/import.js';
+import { VERSION } from './version.js';
+
+const config = loadConfig();
+
+async function main() {
+  // Everything goes through a signed-in person: without sign-in nobody could use the service.
+  if (!config.oidc) throw new Error('Supertext sign-in is not set up: set OIDC_ISSUER, OIDC_CLIENT_ID and SESSION_SECRET.');
+
+  const activity = new Activity();
+  const access = new AccessList();
+  let disk: PostgresDiskMeter | null = null;
+
+  // The HTTP server answers /health from the start (Railway's health check), and everything else
+  // with 503 until the service is ready: a first import can take several minutes.
+  let ready: ReturnType<typeof createApp> | null = null;
+  serve(
+    {
+      port: config.port,
+      fetch: (req) => {
+        if (ready) return ready.fetch(req);
+        if (new URL(req.url).pathname === '/health') return Response.json({ status: 'starting', version: VERSION });
+        return Response.json({ error: { code: 'starting', message: 'The System Scan is starting. Try again in a minute.' } }, { status: 503, headers: { 'Retry-After': '30' } });
+      },
+    },
+    (info) => console.log(`System Scan: listening on port ${info.port}.`),
+  );
+
+  if (config.databaseUrl) {
+    await ensureDatabase(config.databaseUrl);
+    await activity.usePostgres(config.databaseUrl);
+    if (config.importFromDatabaseUrl) await importOnce(config.databaseUrl, config.importFromDatabaseUrl, activity);
+    await access.usePostgres(config.databaseUrl);
+    disk = new PostgresDiskMeter(config.databaseUrl, config.dbVolumeMb);
+  } else {
+    console.warn('System Scan: DATABASE_URL is not set; lists, runs and results are kept in memory only and lost on restart.');
+  }
+
+  ready = createApp({ config, log: (l) => console.log(l), startScan: true, activity, access, disk });
+  activity.info('service', `Started, version ${VERSION}.`);
+}
+
+/** The one-time move from the Agent Toolbox's database (see store/import.ts); a failure is logged and the service starts anyway. */
+async function importOnce(databaseUrl: string, sourceUrl: string, activity: Activity) {
+  // The scan's tables first (the import writes into them).
+  const store = new PostgresScanStore(databaseUrl);
+  try {
+    await store.migrate();
+  } finally {
+    await store.close();
+  }
+  activity.info('service', 'Importing the scan data from the Agent Toolbox’s database…');
+  try {
+    const result = await importFromToolbox(sourceUrl, databaseUrl, (m) => activity.info('service', `Import: ${m}`));
+    if (result.status === 'skipped') {
+      activity.info('service', `Import skipped: ${result.reason}. Remove IMPORT_FROM_DATABASE_URL.`);
+      return;
+    }
+    const counts = Object.entries(result.rows).map(([t, n]) => `${t} ${n.toLocaleString('de-CH')}`).join(', ');
+    activity.info('service', `Import done in ${Math.round(result.ms / 1000)} s: ${counts}. Remove IMPORT_FROM_DATABASE_URL.`);
+  } catch (error) {
+    // Only the error's type and Postgres code: the message could contain a connection string.
+    const code = (error as { code?: string }).code;
+    activity.error('service', `Import failed (${error instanceof Error ? error.name : 'error'}${code ? ` ${code}` : ''}); nothing was imported. It runs again at the next start.`);
+  }
+}
+
+// Last line of defence: an error nobody awaited is logged, not a reason to take the service down.
+process.on('unhandledRejection', (reason) => {
+  console.error(`System Scan: unhandled rejection (${reason instanceof Error ? reason.name : typeof reason}).`);
+});
+
+main().catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : 'Startup failed.');
+  process.exit(1);
+});

@@ -1,0 +1,44 @@
+# Working on this repository
+
+**Supertext Website System Scan**: an internal service on Railway with one browser page. It finds websites (Switzerland, Liechtenstein and 30 other European countries) that run a system Supertext integrates with, reads the company and the web agency behind them and scores them as leads. Staff sign in with their Supertext account; there is no token API, CLI or MCP. Split off from the Agent Toolbox's *stack scan* on 26 November 2026. Internal, English only. Repo `supertext/Website-System-Scan`.
+
+## Stack and commands
+
+- Node 22, TypeScript 5, Hono, Vitest, `pg`; page fonts from `@fontsource-variable/inter` and `/lexend-exa` (served by the service, never from Google).
+- Before committing: `npm run typecheck`, `npm test` (with `TEST_DATABASE_URL` for the Postgres tests when you can), `npm run build`, `bash scripts/smoke.sh` (built service + scan and Person Service stand-ins).
+- Workflow changes: `actionlint` and `zizmor --offline .github/workflows`; third-party actions pinned to commit SHAs.
+- Local run against the stand-ins: `docs/DEVELOPER.md` → *Local development*.
+
+## Rules (always)
+
+- Only `/health`, `/`, `/auth/*` and the page's static files are public. The page's data comes from `/ui/system-scan/api/*`, which needs the session cookie **and** the `X-System-Scan-UI: 1` header and refuses other origins; anything but GET/HEAD needs the SuperAdmin role. Never add a route that answers data without a signed-in person, and never accept a token or a session in a URL.
+- Sign-in: OIDC against the Person Service, same client as Supertext Plugin Health, `Administrator` role (or the Access list) to look, `SuperAdmin` to change. Pages keep the referrer policy `same-origin` and sign out with `fetch`.
+- Pages are static files with a strict CSP (`script-src 'self'`, no inline styles or scripts); values from scanned websites are set with `textContent` only, never `innerHTML`.
+- **Never log** session secrets, cookies, OAuth codes, ID tokens, query strings or request bodies. The request log is method, path, status, duration. The smoke test greps the log for secrets; keep that.
+- The only secret is `SESSION_SECRET` (Railway variable). Never put a secret in the repo, in chat or in logs.
+- Outgoing calls go through `ctx.fetch` with base URLs from `src/config.ts`, except fetching the scanned websites (`scan/http.ts`, with the private-address guard). `SCAN_BASE_URL_FOR_TESTS` must stay refused when `NODE_ENV=production`.
+- Reading a page goes through `withinTime` (`scan/guard.ts`); patterns that run over whole pages must stay linear (bounded quantifiers, anchored starts).
+- Errors are `ToolError(status, code, message)` → `{"error": {code, message}}`. Codes are a contract with the page: don't rename them.
+- Only state facts about the scanned sources (Tranco, Common Crawl, Zefix, vendors' signals) that you've checked on their own docs or sites; record them with a link in `docs/DEVELOPER.md` → *Facts* / *Sources*.
+- The Postgres is shared with the CMS demos: big imports check the disk (`DB_VOLUME_MB`). Don't release while a run or a list download is going (check the logs for `[system-scan]`).
+- One replica on Railway: in-memory state (runs in progress, pending sign-ins, caches) is fine, but say so in the docs.
+
+## Docs (same commit)
+
+`docs/INSTALLATION.md` (Remy: Railway, settings, sign-in client, data move), `docs/USER_GUIDE.md` (the page), `docs/DEVELOPER.md` (architecture, detection, protocols, tests, releasing), `CHANGELOG.md` under *Unreleased* for every visible change, `README.md` a short overview. New settings: `src/config.ts`, `.env.example` and the settings table in INSTALLATION.
+
+## Releases
+
+`.github/workflows/release.yml` publishes when `CHANGELOG.md` gets a new `## X.Y.Z — YYYY-MM-DD` section and `package.json` has the same version. Never tag or create a release by hand. Railway deploys every push to `main`.
+
+## Hosting
+
+Railway project *supertext-cms-demos*, service **Website-System-Scan**, port 8080, `Dockerfile` (set on the service; Railway ignores `railway.json`), health check `/health`, own database `supertext_system_scan` on the shared Postgres. Don't `export-ignore` anything the Dockerfile copies.
+
+## Checks and alerts
+
+Before starting work, look at open findings: `gh api 'repos/supertext/Website-System-Scan/code-scanning/alerts?state=open'`, `…/secret-scanning/alerts?state=open`, open Dependabot PRs and the issue "Broken links in the docs". Fix what the task touches or what is quick.
+
+## License
+
+None chosen (internal): `package.json` says `"private": true, "license": "UNLICENSED"`, and there is no LICENSE file. Don't add one without Remy.

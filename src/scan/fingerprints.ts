@@ -1,0 +1,578 @@
+/**
+ * What each tool looks like from the outside: generator tags, HTML paths, response
+ * headers, cookies, CNAMEs and pages on probed subdomains. Checked against the
+ * vendors' own sites and known users (November 2026); see docs/DEVELOPER.md → Detection.
+ */
+
+export type Category =
+  | 'cms' | 'translation' | 'ecommerce' | 'pim' | 'email' | 'marketing' | 'support' | 'docs' | 'design' | 'collaboration'
+  | 'developer' | 'data' | 'ai' | 'automation' | 'workplace' | 'ssg';
+
+/** Every category in output order (also the CSV columns between `tools` and `evidence`). */
+export const CATEGORIES: Category[] = [
+  'cms', 'translation', 'ecommerce', 'pim', 'email', 'marketing', 'support', 'docs', 'design', 'collaboration', 'developer', 'data', 'ai', 'automation', 'workplace', 'ssg',
+];
+
+export interface Fingerprint {
+  id: string;
+  category: Category;
+  /** `<meta name="generator">` content. */
+  generator?: RegExp;
+  /** Homepage HTML. */
+  html?: RegExp[];
+  /** Lower-case header name → value. */
+  headers?: Record<string, RegExp>;
+  /** Cookie names. */
+  cookies?: RegExp;
+  /** CNAME target of www or a probed subdomain. */
+  cname?: RegExp;
+  /** Headers + HTML of a probed subdomain (pim., cms., api., …). */
+  sub?: RegExp[];
+  /** Custom homepage check; returns an evidence label. */
+  test?: (html: string) => string | null;
+  /** What `test` checks, for the "How detection works" explanation. */
+  testInfo?: string;
+  /** A caveat shown last in "How detection works" (how sure a signal is, what it doesn't cover). */
+  note?: string;
+  /** The domain's SPF record. */
+  spf?: RegExp;
+  /** TXT records of the domain (verification records). */
+  txt?: RegExp[];
+  /**
+   * Context only: so common (Microsoft 365 on a third of all domains) that it doesn't make a
+   * domain a result by itself; shown when the domain has another tool or the scan asks for it.
+   */
+  context?: boolean;
+}
+
+const SSG_NOTE = 'The content lives in files (often Git), not in an admin: a lead for a Git or file-based translation workflow rather than a plugin.';
+const ADOBE_NOTE = 'Weak: the record means an enterprise Adobe account with company sign-in (Creative Cloud, which includes InDesign and Illustrator, or Acrobat). Context only.';
+
+export const FINGERPRINTS: Fingerprint[] = [
+  // ---- CMS ----
+  { id: 'wordpress', category: 'cms', generator: /^WordPress/i,
+    html: [/\/wp-content\/(?:themes|plugins|uploads)\//, /\/wp-includes\//, /api\.w\.org/] },
+  { id: 'drupal', category: 'cms', generator: /^Drupal/i,
+    headers: { 'x-generator': /Drupal/i, 'x-drupal-cache': /./, 'x-drupal-dynamic-cache': /./ },
+    html: [/data-drupal-selector=/, /drupal-settings-json/, /\/sites\/default\/files\//] },
+  { id: 'typo3', category: 'cms', generator: /TYPO3/i,
+    html: [/\/typo3conf\/ext\//, /\/typo3temp\//, /This website is powered by TYPO3/i] },
+  { id: 'joomla', category: 'cms', generator: /Joomla/i,
+    html: [/\/media\/jui\//, /joomla-script-options/, /\/media\/system\/js\/core(?:\.min)?\.js/] },
+  { id: 'contao', category: 'cms', generator: /Contao/i,
+    html: [/\/bundles\/contao[a-z]*\//, /\/assets\/contao\//, /powered by Contao/i, /\/system\/modules\/core\//] },
+  { id: 'craft-cms', category: 'cms', headers: { 'x-powered-by': /Craft CMS/i }, cookies: /^CraftSessionId$/,
+    html: [/\/cpresources\//] },
+  { id: 'neos', category: 'cms', generator: /Neos/i, headers: { 'x-flow-powered': /Neos|Flow/i },
+    html: [/\/_Resources\/Static\/Packages\/Neos\./, /\/_Resources\/Persistent\/[0-9a-f]{40}\//] },
+  { id: 'umbraco', category: 'cms', headers: { 'x-umbraco-version': /./ },
+    html: [/\/umbraco\/(?:surface|api|assets)\//i, /\/App_Plugins\//],
+    // Umbraco 8+ stores every upload in its own random 8-character folder: /media/s21nodvn/photo.jpg
+    test: (html) => {
+      const folders = new Set([...html.matchAll(/\/media\/([a-z0-9]{8})\/[^/"'\s?]+\.(?:png|jpe?g|webp|svg|gif|pdf)/g)].map((m) => m[1]));
+      return folders.size >= 3 ? `media-folders(${folders.size})` : null;
+    },
+    testInfo: 'At least three different random 8-character folders under /media/ (Umbraco 8 and later store every upload in its own folder)' },
+  { id: 'silverstripe', category: 'cms', generator: /SilverStripe/i,
+    html: [/\/_resources\/vendor\/silverstripe\//i, /\/resources\/vendor\/silverstripe\//i, /\/_resources\/themes\//] },
+  { id: 'wagtail', category: 'cms', generator: /Wagtail/i,
+    html: [/wagtail-userbar/, /\/static\/wagtail/i,
+      /\/images\/[^"'\s]+\.(?:fill|width|height|max|min)-\d+(?:x\d+)?(?:-c\d+)?(?:\.format-\w+)?\.(?:jpe?g|png|webp|gif)/i] },
+  { id: 'django-cms', category: 'cms', html: [/\/static\/djangocms[_-]/i, /\/static\/cms\/(?:js|css)\//, /data-cms-plugin/] },
+  { id: 'ghost', category: 'cms', generator: /^Ghost/i, html: [/\/ghost\/api\/content\//, /\/public\/cards\.min\.(?:js|css)/] },
+  { id: 'grav', category: 'cms', generator: /GravCMS/i, html: [/\/user\/themes\/[^"'\s]+\/(?:css|js|images)\//, /\/user\/plugins\//] },
+  { id: 'orchard-core', category: 'cms', generator: /Orchard/i, headers: { 'x-powered-by': /OrchardCore/i },
+    html: [/\/OrchardCore\.[A-Za-z]+\//] },
+  { id: 'apostrophecms', category: 'cms', html: [/\/apos-frontend\//, /data-apos-[a-z]/, /apostrophe-assets/] },
+  { id: 'adobe-experience-manager', category: 'cms', html: [/\/etc\.clientlibs\//, /\/content\/dam\//, /\/etc\/designs\//] },
+  { id: 'magnolia', category: 'cms', html: [/\/dam\/jcr:[0-9a-f-]{36}/, /\/\.resources\/[a-z0-9-]+\//i, /\bmgnl[A-Z_-]/] },
+  { id: 'wix', category: 'cms', generator: /Wix\.com/i, headers: { 'x-wix-request-id': /./ },
+    html: [/static\.wixstatic\.com/, /static\.parastorage\.com/], cname: /wixdns\.net$/ },
+  // ---- Site generators and frameworks: the site is built from files (usually in Git), no admin to plug into ----
+  // Signals checked against each project's docs and own site (18 Nov 2026), see docs/DEVELOPER.md → Detection.
+  { id: 'hugo', category: 'ssg', generator: /^Hugo\b/i, note: SSG_NOTE + ' Hugo adds the tag to the home page unless disableHugoGeneratorInject is set.' },
+  { id: 'jekyll', category: 'ssg', generator: /^Jekyll\b/i, note: SSG_NOTE + ' The tag comes from jekyll-seo-tag (standard on GitHub Pages).' },
+  { id: 'gatsby', category: 'ssg', generator: /^Gatsby\b/i, html: [/id=["']___gatsby["']/], note: SSG_NOTE },
+  { id: 'astro', category: 'ssg', generator: /^Astro\b/i, html: [/["'(]\/_astro\/[^"')\s]+\.(?:js|css)/], note: SSG_NOTE },
+  { id: 'eleventy', category: 'ssg', generator: /^Eleventy\b/i, note: SSG_NOTE + ' Eleventy leaves the tag to the template, so some sites have none.' },
+  { id: 'docusaurus', category: 'ssg', generator: /^Docusaurus\b/i, note: SSG_NOTE },
+  { id: 'hexo', category: 'ssg', generator: /^Hexo\b/i, note: SSG_NOTE },
+  { id: 'mkdocs', category: 'ssg', generator: /^mkdocs-/i, note: SSG_NOTE },
+  { id: 'vitepress', category: 'ssg', generator: /^VitePress\b/i, note: SSG_NOTE },
+  { id: 'nextjs', category: 'ssg', headers: { 'x-powered-by': /Next\.js/i }, html: [/["']\/_next\/static\//],
+    note: 'A web framework: often the front end of a headless CMS (Contentful, Sanity, Strapi, …), which may show up next to it.' },
+  { id: 'nuxt', category: 'ssg', headers: { 'x-powered-by': /\bNuxt\b/i }, html: [/["']\/_nuxt\//, /id=["']__nuxt["']/],
+    note: 'A web framework: often the front end of a headless CMS (Contentful, Sanity, Strapi, …), which may show up next to it.' },
+  // Strapi is headless: the public site is usually Next.js or Nuxt and never says "Strapi". Its traces,
+  // from Strapi's source (github.com/strapi/strapi, packages/core/upload and core/core, 12 Nov 2026):
+  // - uploaded files are named <name>_<10 hex> (crypto.randomBytes(5)), served under /uploads/, and
+  //   images get resized copies thumbnail_/small_/medium_/large_<name>_<10 hex>, also on S3 or a CDN;
+  // - the image records in the page's embedded data ("formats":{"thumbnail":{… "hash":"thumbnail_…);
+  // - every Strapi server answers /_health with the header "strapi: You are so French!".
+  { id: 'strapi', category: 'cms', headers: { 'x-powered-by': /Strapi/i },
+    html: [
+      /\.media\.strapiapp\.com/, /\.strapiapp\.com\//,
+      /\b(?:thumbnail|small|medium|large)_[A-Za-z0-9_.%-]{1,150}_[0-9a-f]{10}\.(?:jpe?g|png|webp|avif|gif|tiff?)\b/,
+      /\/uploads\/[A-Za-z0-9_.%-]{1,150}_[0-9a-f]{10}\.(?:jpe?g|png|webp|avif|gif|svg|pdf|mp4)\b/,
+      /\\?"formats\\?":\{\\?"(?:thumbnail|small|medium|large)\\?":\{[^{}]{0,600}?\\?"hash\\?":\\?"(?:thumbnail|small|medium|large)_/,
+    ],
+    cname: /strapiapp\.com$/,
+    sub: [/<title>Strapi Admin<\/title>/i, /Welcome to your Strapi app/i, /x-powered-by: Strapi/i, /^strapi: You are so French!/im],
+    note: 'Image names like small_photo_3f9a1c2b7d.jpg come from Strapi\'s media library; a site that copied such files elsewhere would show them too. /_health is asked on the probed subdomains only.' },
+  { id: 'directus', category: 'cms', headers: { 'x-powered-by': /Directus/i },
+    html: [/\.directus\.app\//], cname: /directus\.app$/,
+    sub: [/<title>Directus<\/title>/i, /x-powered-by: Directus/i, /\/admin\/assets\/index\.[0-9a-f]+\.js/] },
+  { id: 'payload-cms', category: 'cms', headers: { 'x-powered-by': /Payload/i },
+    html: [/\/api\/media\/file\//], sub: [/x-powered-by: Payload/i, /payload-admin|<title>[^<]*Payload<\/title>/i] },
+  { id: 'contentful', category: 'cms', html: [/(?:images|assets|videos|downloads)\.ctfassets\.net\//] },
+  { id: 'sanity', category: 'cms', html: [/cdn\.sanity\.io\//] },
+  { id: 'sitecore', category: 'cms', cookies: /^(?:SC_ANALYTICS_GLOBAL_COOKIE|sxa_site|sc_expview)$/,
+    html: [/["'(]\/-\/(?:jss)?media\//, /edge(?:-platform)?\.sitecorecloud\.io/] },
+  { id: 'wordpress-wpml', category: 'cms', generator: /^WPML ver:/i, html: [/\/wp-content\/plugins\/sitepress-multilingual-cms\//] },
+  // Polylang (free and Pro) has no generator tag. Its markers, from its source (github.com/polylang/polylang):
+  // the cookie PLL_COOKIE = "pll_language", the language switcher's classes "polylang-item" and
+  // "lang-item-<id>", and its plugin folder.
+  { id: 'wordpress-polylang', category: 'cms', cookies: /^pll_language$/,
+    html: [/\/wp-content\/plugins\/polylang(?:-pro)?\//, /\bpolylang-item\b/, /\blang-item-\d+\b/],
+    note: 'Sites that switched the cookie off and show no language switcher on the homepage aren\'t found.' },
+  { id: 'hubspot-cms', category: 'cms', generator: /HubSpot/i,
+    headers: { 'x-hs-portal-id': /\d/, 'x-hubspot-correlation-id': /./ },
+    cname: /(?:hscoscdn\d*(?:-eu1)?\.net|hs-sites(?:-eu1)?\.com)$/ },
+
+  // Enterprise CMS (on the integrations roadmap). OpenText's markers are the vendor's own URL
+  // parameters and paths (Vignette / Web Experience Management); no Swiss site in the Tranco list shows them.
+  { id: 'rws-tridion', category: 'cms', generator: /Tridion|SDL Web/i, html: [/tridion/i, /\btcm:\d+-\d+(?:-\d+)?\b/] },
+  { id: 'opentext', category: 'cms', generator: /OpenText|TeamSite|Vignette/i, html: [/[?&;]vgnextoid=/, /\/vgn-ext-templating\//] },
+
+  // ---- Website translation (competitors: the site already pays for, or wants, translation) ----
+  // Markers from the vendors' own install instructions (14 November 2026; links in docs/DEVELOPER.md):
+  // the script each one asks sites to add, and the CNAME of language subdomains (fr.example.ch).
+  { id: 'weglot', category: 'translation', html: [/cdn\.weglot\.com\//, /Weglot\.initialize\(/], cname: /(?:^|\.)websites\.weglot\.com$/,
+    note: 'Weglot set up in subfolders (example.ch/fr/) behind its own address leaves no CNAME; the script is usually there anyway.' },
+  { id: 'translatepress', category: 'translation', html: [/\/wp-content\/plugins\/translatepress-multilingual\//, /\btrp-language-switcher\b/] },
+  { id: 'gtranslate', category: 'translation', html: [/cdn\.gtranslate\.net\//, /\/wp-content\/plugins\/gtranslate\//],
+    note: 'Machine translation (Google) through a language picker.' },
+  { id: 'google-translate-widget', category: 'translation', html: [/translate\.google\.com\/translate_a\/element\.js/],
+    note: "Google's free website translator widget: machine translation in the visitor's browser." },
+  { id: 'conveythis', category: 'translation', html: [/cdn\.conveythis\.com\//] },
+  { id: 'localize', category: 'translation', html: [/global\.localizecdn\.com\//, /Localize\.initialize\(/] },
+  { id: 'transifex-live', category: 'translation', html: [/cdn\.transifex\.com\/live\.js/, /window\.liveSettings\s*=/] },
+  { id: 'smartling', category: 'translation', cname: /\.sl\.smartling\.com$/,
+    note: "Smartling's Global Delivery Network (a translation proxy): a language subdomain points to Smartling." },
+  { id: 'linguise', category: 'translation', html: [/\/wp-content\/plugins\/linguise\//] },
+  { id: 'multilingualpress', category: 'translation', html: [/\/wp-content\/plugins\/multilingualpress\//] },
+
+  // ---- E-commerce ----
+  { id: 'shopify', category: 'ecommerce', headers: { 'x-shopid': /./, 'powered-by': /Shopify/i },
+    html: [/cdn\.shopify\.com\/s\//, /Shopify\.theme\s*=/], cname: /myshopify\.com$/ },
+  { id: 'magento', category: 'ecommerce', headers: { 'x-magento-cache-debug': /./, 'x-magento-tags': /./ },
+    html: [/text\/x-magento-init/, /Mage\.Cookies/, /\/static\/version\d+\/frontend\//, /\/skin\/frontend\//] },
+  { id: 'prestashop', category: 'ecommerce', generator: /PrestaShop/i, cookies: /^PrestaShop-/,
+    html: [/var prestashop\s*=/, /\/modules\/ps_[a-z]+\//, /\/themes\/[^/]+\/assets\/cache\//] },
+
+  // ---- Help desk, knowledge base, documentation (mostly on help./support./docs. subdomains) ----
+  { id: 'zendesk', category: 'support', spf: /include:mail\.zendesk\.com/i, html: [/static\.zdassets\.com\//],
+    cname: /\.zendesk\.com$/ },
+  { id: 'freshworks-freshdesk', category: 'support', spf: /freshdesk|freshemail/i,
+    html: [/widget\.freshworks\.com\//, /wchat\.freshchat\.com\//], cname: /\.freshdesk\.com$/ },
+  { id: 'intercom', category: 'support', html: [/widget\.intercom\.io\//, /js\.intercomcdn\.com\//],
+    cname: /(?:^custom\.(?:eu\.|au\.)?intercom\.help|\.intercomhelpcenter\.com)$/ },
+  { id: 'kovai-document360', category: 'support', cname: /\.document360\.(?:com|io)$/, sub: [/document360/i] },
+  { id: 'servicenow', category: 'support', cname: /\.(?:service-now|servicenowservices)\.com$/ },
+  { id: 'salesforce-service-cloud', category: 'support',
+    html: [/embeddedservice|embeddedService\.|salesforceliveagent\.com|\.salesforce-scrt\.com/] },
+  { id: 'salesforce-knowledge', category: 'support', cname: /\.(?:live\.siteforce\.com|my\.salesforce-sites\.com|my\.site\.com)$/ },
+  { id: 'madcap-flare', category: 'support', html: [/xmlns:MadCap=|madcapsoftware\.com\/Schemas/], sub: [/xmlns:MadCap=|madcapsoftware\.com\/Schemas/] },
+  { id: 'atlassian-jira', category: 'support', sub: [/name="application-name" content="JIRA"/i, /com\.atlassian\.jira/, /jira\.webresources/i] },
+  { id: 'atlassian-confluence', category: 'support', sub: [/confluence-base-url|com\.atlassian\.confluence|Atlassian Confluence|confluence-context-path/i] },
+
+  // ---- Documentation and office ----
+  { id: 'paligo', category: 'docs', cname: /\.paligo\.cloud$/ },
+  { id: 'veeva-vault', category: 'docs', cname: /\.veevavault\.com$/, html: [/(?<![a-z0-9-])[a-z0-9-]{1,63}\.veevavault\.com/] },
+  { id: 'articulate', category: 'docs', html: [/(?:rise|360)\.articulate\.com|articulateusercontent\.com/],
+    headers: { 'content-security-policy': /articulate(?:usercontent)?\.com/ } },
+  { id: 'microsoft-sharepoint', category: 'docs', spf: /include:sharepointonline\.com/i,
+    headers: { microsoftsharepointteamservices: /./, sprequestguid: /./, 'content-security-policy': /(?<![a-z0-9-])[a-z0-9-]{1,63}\.sharepoint\.com/ },
+    html: [/https:\/\/[a-z0-9-]+\.sharepoint\.com\//] },
+  { id: 'google-docs', category: 'docs', html: [/docs\.google\.com\/(?:document|spreadsheets|presentation)\/d\//] },
+
+  // ---- Design ----
+  { id: 'figma', category: 'design', txt: [/^figma-domain-verification=/], html: [/(?:www\.)?figma\.com\/(?:file|design|proto|embed)\b/] },
+  // Adobe's Admin Console asks for this record to set up company sign-in: an enterprise Adobe account
+  // (Creative Cloud with InDesign and Illustrator, or Acrobat). On 4% of the top Swiss sites, so context only.
+  { id: 'adobe-indesign', category: 'design', context: true, txt: [/^adobe-idp-site-verification=/], note: ADOBE_NOTE },
+  { id: 'adobe-illustrator', category: 'design', context: true, txt: [/^adobe-idp-site-verification=/], note: ADOBE_NOTE },
+
+  // ---- Collaboration ----
+  { id: 'notion', category: 'collaboration', txt: [/^notion-domain-verification=/, /^notion_verify_/i],
+    cname: /^external\.notion\.site$/, html: [/https:\/\/[a-z0-9-]+\.notion\.site\//] },
+  { id: 'salesforce-slack', category: 'collaboration', txt: [/^slack-domain-verification=/], html: [/join\.slack\.com\/t\//] },
+  { id: 'monday-com', category: 'collaboration', txt: [/^monday-com-verification=/], html: [/(?:forms|view)\.monday\.com\//] },
+  { id: 'atlassian-trello', category: 'collaboration', html: [/trello\.com\/[bc]\/[A-Za-z0-9]{8}/], headers: { 'content-security-policy': /trello\.com/ } },
+  { id: 'adobe-workfront', category: 'collaboration', spf: /include:spf\.workfront\.com/i, cname: /\.my\.workfront\.com$/ },
+
+  // ---- Developer tools ----
+  { id: 'github', category: 'developer', cname: /\.github\.io$/,
+    html: [/href=["']https:\/\/github\.com\/[A-Za-z0-9-]+\/?["']/] },
+  { id: 'gitlab', category: 'developer', cname: /\.gitlab\.io$/, txt: [/gitlab-pages-verification-code=/],
+    html: [/href=["']https:\/\/gitlab\.com\/[A-Za-z0-9_.-]+\/?["']/] },
+  { id: 'atlassian-bitbucket', category: 'developer', cname: /\.bitbucket\.io$/, html: [/href=["']https:\/\/bitbucket\.org\/[A-Za-z0-9_.-]+\/?["']/] },
+
+  // ---- Data and BI ----
+  { id: 'microsoft-power-bi', category: 'data', html: [/app\.powerbi\.com\/(?:view|reportEmbed)/],
+    headers: { 'content-security-policy': /app\.powerbi\.com/ } },
+  { id: 'salesforce-tableau', category: 'data', html: [/public\.tableau\.com\/(?:views|app\/profile)|tableauusercontent\.com/],
+    headers: { 'content-security-policy': /tableau(?:usercontent)?\.com/ } },
+  { id: 'snowflake', category: 'data', txt: [/^snowflake-verification=/] },
+
+  // ---- AI: company accounts verify their e-mail domain ----
+  { id: 'claude-chatgpt-and-copilot', category: 'ai', txt: [/^anthropic-domain-verification-/, /^openai-domain-verification=/],
+    note: 'The record shows a company account with Anthropic (Claude) or OpenAI (ChatGPT); the evidence says which. Microsoft Copilot comes with Microsoft 365 and leaves no record of its own.' },
+  { id: 'mistral-ai', category: 'ai', txt: [/^mistral-domain-verification=/] },
+
+  // ---- Automation ----
+  { id: 'n8n', category: 'automation', html: [/@n8n\/chat/], headers: { 'content-security-policy': /n8n\.cloud|\bn8n\./ },
+    cname: /\.app\.n8n\.cloud$/, sub: [/<title>n8n\.io - /i, /n8n:config:/] },
+
+  // ---- Marketing ----
+  { id: 'salesforce-marketing-cloud', category: 'marketing', spf: /exacttarget\.com/i,
+    html: [/\.exacttarget\.com\//, /\.marketingcloudapps\.com/] },
+
+  // ---- Workplace (context only: very common, not a prospect signal by themselves) ----
+  { id: 'microsoft-365', category: 'workplace', context: true, spf: /include:spf\.protection\.outlook\.com/i, txt: [/^MS=ms\d+$/] },
+  { id: 'google-workspace', category: 'workplace', context: true, spf: /include:_spf\.google\.com/i },
+  { id: 'atlassian-cloud', category: 'workplace', context: true, txt: [/^atlassian-domain-verification=/] },
+  { id: 'salesforce', category: 'workplace', context: true, spf: /include:_spf\.salesforce\.com/i },
+
+  // ---- PIM ----
+  { id: 'akeneo-pim', category: 'pim', cname: /cloud\.akeneo\.com$/, sub: [/Akeneo/, /\/bundles\/pimui\//] },
+  { id: 'atropim', category: 'pim', sub: [/AtroPIM|AtroCore/] },
+  { id: 'pimcore', category: 'pim', headers: { 'x-powered-by': /pimcore/i },
+    html: [/\/image-thumb__\d+__/, /\/bundles\/pimcore[a-z]*\//], sub: [/pimcore/i] },
+];
+
+/** Every tool id, in output order (fingerprints, then the DNS-based ones). */
+export const TOOL_IDS: string[] = [...FINGERPRINTS.map((f) => f.id), 'mailchimp', 'hubspot'];
+
+export const CATEGORY = new Map<string, Category>([
+  ...FINGERPRINTS.map((f) => [f.id, f.category] as const),
+  ['mailchimp', 'email'],
+  ['hubspot', 'marketing'],
+]);
+
+/** Human names for the GUI and the docs. */
+export const TOOL_NAMES: Record<string, string> = {
+  wordpress: 'WordPress', drupal: 'Drupal', typo3: 'TYPO3', joomla: 'Joomla', contao: 'Contao', 'craft-cms': 'Craft CMS',
+  neos: 'Neos', umbraco: 'Umbraco', silverstripe: 'Silverstripe', wagtail: 'Wagtail', 'django-cms': 'django CMS',
+  ghost: 'Ghost', grav: 'Grav', 'orchard-core': 'Orchard Core', apostrophecms: 'ApostropheCMS',
+  'adobe-experience-manager': 'Adobe Experience Manager', magnolia: 'Magnolia', wix: 'Wix', strapi: 'Strapi',
+  directus: 'Directus', 'payload-cms': 'Payload', 'hubspot-cms': 'HubSpot CMS', shopify: 'Shopify', magento: 'Magento',
+  prestashop: 'PrestaShop', 'akeneo-pim': 'Akeneo', atropim: 'AtroPIM', pimcore: 'Pimcore', mailchimp: 'Mailchimp',
+  hubspot: 'HubSpot', contentful: 'Contentful', sanity: 'Sanity', sitecore: 'Sitecore', 'wordpress-wpml': 'WPML (WordPress)', 'wordpress-polylang': 'Polylang (WordPress)',
+  zendesk: 'Zendesk', 'freshworks-freshdesk': 'Freshdesk', intercom: 'Intercom', 'kovai-document360': 'Document360',
+  servicenow: 'ServiceNow', 'salesforce-service-cloud': 'Salesforce Service Cloud', 'salesforce-knowledge': 'Salesforce Knowledge (Experience Cloud)',
+  'madcap-flare': 'MadCap Flare', 'atlassian-jira': 'Jira (self-hosted)', 'atlassian-confluence': 'Confluence (self-hosted)',
+  'salesforce-marketing-cloud': 'Salesforce Marketing Cloud', 'microsoft-365': 'Microsoft 365', 'google-workspace': 'Google Workspace',
+  'atlassian-cloud': 'Atlassian Cloud', salesforce: 'Salesforce',
+  'rws-tridion': 'RWS Tridion', opentext: 'OpenText', paligo: 'Paligo', 'veeva-vault': 'Veeva Vault', articulate: 'Articulate',
+  'microsoft-sharepoint': 'Microsoft SharePoint', 'google-docs': 'Google Docs', figma: 'Figma', 'adobe-indesign': 'Adobe InDesign',
+  'adobe-illustrator': 'Adobe Illustrator', notion: 'Notion', 'salesforce-slack': 'Slack', 'monday-com': 'monday.com',
+  'atlassian-trello': 'Trello', 'adobe-workfront': 'Adobe Workfront', github: 'GitHub', gitlab: 'GitLab',
+  'atlassian-bitbucket': 'Bitbucket', 'microsoft-power-bi': 'Power BI', 'salesforce-tableau': 'Tableau', snowflake: 'Snowflake',
+  'claude-chatgpt-and-copilot': 'Claude, ChatGPT and Copilot', 'mistral-ai': 'Mistral AI', n8n: 'n8n',
+  weglot: 'Weglot', translatepress: 'TranslatePress', gtranslate: 'GTranslate', 'google-translate-widget': 'Google Translate widget',
+  conveythis: 'ConveyThis', localize: 'Localize', 'transifex-live': 'Transifex Live', smartling: 'Smartling', linguise: 'Linguise',
+  multilingualpress: 'MultilingualPress',
+  hugo: 'Hugo', jekyll: 'Jekyll', gatsby: 'Gatsby', astro: 'Astro', eleventy: 'Eleventy', docusaurus: 'Docusaurus', hexo: 'Hexo',
+  mkdocs: 'MkDocs', vitepress: 'VitePress', nextjs: 'Next.js', nuxt: 'Nuxt',
+};
+
+/** Translation tools that translate by machine only (a weaker sign than a paid translation workflow). */
+export const MACHINE_TRANSLATION = new Set(['gtranslate', 'google-translate-widget']);
+
+/** One line of the "How detection works" explanation: what is looked at, and the pattern. */
+export interface Signal {
+  where: string;
+  pattern?: string;
+}
+
+/** A regular expression as people can read it: no escapes, no anchors, (a|b) for groups. */
+export function readable(re: RegExp): string {
+  return re.source
+    .replace(/\(\?:/g, '(')
+    .replace(/\\d\+/g, '<digits>')
+    .replace(/\\d\{\d+\}/g, '<digits>')
+    .replace(/\\d/g, '<digit>')
+    .replace(/\[[0-9a-f-]+\]\{\d+\}/gi, '<id>')
+    .replace(/\[\^[^\]]*\]\+/g, '…')
+    .replace(/\[["'(][^\]]*\]/g, '')
+    .replace(/\[[^\]]+\][+*]|\\w\+/g, '<name>')
+    .replace(/\[[^\]]+\]/g, '<letter>')
+    .replace(/\\b/g, '')
+    .replace(/\\s\*|\\s\+/g, ' ')
+    .replace(/\\([./\-:()?|*+[\]{}])/g, '$1')
+    .replace(/^\^|\$$/g, '')
+    .replace(/\.\*\??/g, '…')
+    // Top-level alternatives (no groups) read better as a list.
+    .replace(/^([^()]*\|[^()]*)$/, (all) => all.split('|').join(', '));
+}
+
+const SUBDOMAIN_PAGES = 'pim., akeneo., cms., api., strapi., directus., pimcore., docs., help., jira., confluence., wiki., n8n.';
+
+/** How each tool is recognised, generated from the fingerprints (so it can't drift from the scanner). */
+export function signalsFor(id: string): Signal[] {
+  if (id === 'mailchimp') {
+    return [
+      { where: 'DKIM key (k1/k2/k3._domainkey) points to Mailchimp: sends through Mailchimp now', pattern: '*.mcsv.net' },
+      { where: 'DKIM key of Mailchimp Transactional (mte1/mte2._domainkey)', pattern: '*.mandrillapp.com' },
+      { where: 'SPF record (can be left over from earlier use)', pattern: 'include:servers.mcsv.net, include:spf.mandrillapp.com' },
+      { where: 'Signup form or embed on the homepage', pattern: 'list-manage.com, chimpstatic.com, eepurl.com, mailchi.mp/' },
+    ];
+  }
+  if (id === 'hubspot') {
+    return [
+      { where: 'Tracking script on the homepage (carries the account id; -eu1 = EU data centre)', pattern: 'js.hs-scripts.com/<portal>.js, js-eu1.hs-scripts.com/<portal>.js' },
+      { where: 'Forms and chat on the homepage', pattern: 'hsforms.net, hsforms.com, hbspt.forms.create, usemessages.com' },
+      { where: 'DKIM key (hs1/hs2._domainkey or hs1-<portal>._domainkey): sends email through HubSpot', pattern: '*.hubspotemail.net' },
+      { where: 'SPF record', pattern: 'include:<portal>.spf<nn>.hubspotemail.net' },
+      { where: 'Site hosted on HubSpot', pattern: 'see HubSpot CMS' },
+    ];
+  }
+  const fp = FINGERPRINTS.find((f) => f.id === id);
+  if (!fp) return [];
+  const out: Signal[] = [];
+  if (fp.generator) out.push({ where: 'Generator tag on the homepage', pattern: readable(fp.generator) });
+  for (const [name, re] of Object.entries(fp.headers ?? {})) {
+    if (name === 'content-security-policy') out.push({ where: 'The homepage allows embedding it (Content-Security-Policy header)', pattern: readable(re) });
+    else out.push({ where: `Response header ${name}`, pattern: re.source === '.' || re.source === '\\d' ? 'any value' : readable(re) });
+  }
+  if (fp.cookies) out.push({ where: 'Cookie set by the homepage', pattern: readable(fp.cookies) });
+  for (const re of fp.html ?? []) out.push({ where: 'In the homepage HTML', pattern: readable(re) });
+  if (fp.testInfo) out.push({ where: fp.testInfo });
+  if (fp.cname) {
+    const where = fp.category === 'translation' ? 'A language subdomain (en., fr., de., it.) points there (CNAME)' : 'www. or a subdomain (support., help., docs., pim., …) points there (CNAME)';
+    out.push({ where, pattern: readable(fp.cname) });
+  }
+  for (const re of fp.sub ?? []) out.push({ where: `Page on a subdomain (${SUBDOMAIN_PAGES})`, pattern: readable(re) });
+  if (fp.spf) out.push({ where: 'SPF record', pattern: readable(fp.spf) });
+  for (const re of fp.txt ?? []) out.push({ where: 'DNS verification record (TXT): the company verified its domain with the vendor', pattern: readable(re) + '…' });
+  if (fp.note) out.push({ where: fp.note });
+  if (id === 'akeneo-pim') out.push({ where: 'Akeneo Cloud instance named like the domain in public certificate logs (weak: may be the parent group)', pattern: '<name>-….cloud.akeneo.com' });
+  return out;
+}
+
+/** Tools that don't make a domain a result on their own (see Fingerprint.context). */
+export const CONTEXT_TOOLS = new Set(FINGERPRINTS.filter((f) => f.context).map((f) => f.id));
+
+/** Checks the SPF record and every TXT record against the DNS fingerprints. */
+export function matchTxt(records: string[], spf: string, ev: Evidence) {
+  for (const fp of FINGERPRINTS) {
+    if (fp.spf && spf && fp.spf.test(spf)) {
+      const part = spf.split(/\s+/).find((t) => fp.spf?.test(t)) ?? snippet(spf, fp.spf);
+      ev.add(fp.id, 'spf', `The domain's mail settings (SPF record) allow ${part}`);
+    }
+    for (const re of fp.txt ?? []) {
+      const record = records.map((r) => r.trim()).find((r) => re.test(r));
+      // The token after the prefix is long and says nothing to people: keep its start.
+      if (record) ev.add(fp.id, `txt(${short(re)})`, `DNS verification record: ${record.replace(/=(\S{10})\S{4,}$/, '=$1…').replace(/^(\S{60})\S{4,}$/, '$1…')}`);
+    }
+  }
+}
+
+export const MAILCHIMP_WEB: [string, RegExp][] = [
+  ['list-manage', /list-manage\.com/i],
+  ['chimpstatic', /chimpstatic\.com/i],
+  ['eepurl', /eepurl\.com/i],
+  ['mailchi.mp', /mailchi\.mp\//i],
+];
+
+/** Tool id → the signals that fired (short labels, in order) and what exactly was found (sentences). */
+export class Evidence {
+  readonly map = new Map<string, string[]>();
+  readonly details = new Map<string, string[]>();
+  add(tool: string, signal: string, detail?: string) {
+    const list = this.map.get(tool) ?? [];
+    if (!list.includes(signal)) list.push(signal);
+    this.map.set(tool, list);
+    if (detail) {
+      const d = this.details.get(tool) ?? [];
+      const clean = cleanDetail(detail);
+      if (d.length < 4 && !d.includes(clean)) d.push(clean);
+      this.details.set(tool, d);
+    }
+  }
+  /** One line per tool, "strapi: https://cms.example.ch/admin shows … · …" (the CSV's `details`). */
+  detailString() {
+    return this.tools.filter((t) => this.details.has(t)).map((t) => `${t}: ${(this.details.get(t) ?? []).join(' · ')}`).join('\n');
+  }
+  has(tool: string) {
+    return this.map.has(tool);
+  }
+  get tools(): string[] {
+    return TOOL_IDS.filter((t) => this.map.has(t));
+  }
+  toString() {
+    return this.tools.map((t) => `${t}:${(this.map.get(t) ?? []).join('+')}`).join(' ');
+  }
+}
+
+/** Website text in a detail: one line, no separators of the details format, at most 160 characters. */
+function cleanDetail(s: string): string {
+  const one = s.replace(/\s+/g, ' ').replace(/ · /g, ' - ').trim();
+  return one.length > 160 ? `${one.slice(0, 157)}…` : one;
+}
+
+/** The text a pattern matched, widened to the whole URL or attribute value around it ("https://x.ch/wp-content/themes/astra/style.css"). */
+export function snippet(hay: string, re: RegExp): string {
+  const flags = re.flags.replace('g', '');
+  const m = new RegExp(re.source, flags).exec(hay);
+  if (!m) return '';
+  const start = m.index;
+  const end = start + m[0].length;
+  let a = start;
+  while (a > 0 && start - a < 80 && !/["'\s<>()]/.test(hay[a - 1])) a--;
+  let b = end;
+  while (b < hay.length && b - end < 80 && !/["'\s<>()]/.test(hay[b])) b++;
+  // A match that is itself a whole tag or several words: keep it as it is.
+  const widened = /[\s<>"']/.test(m[0]) ? m[0] : hay.slice(a, b);
+  return widened.length > 120 ? `${widened.slice(0, 117)}…` : widened;
+}
+
+/** A web page as the scanner sees it. */
+export interface Page {
+  html: string;
+  url: string;
+  status: number;
+  /** Lower-case names. */
+  headers: Record<string, string>;
+  cookies: string[];
+  /** With FetchOptions.binary: the body's bytes. */
+  bytes?: Buffer;
+}
+
+/** Evidence label for a pattern: the readable form, cut at 40 characters (CSV and tooltips). */
+const short = (re: RegExp) => readable(re).slice(0, 40);
+
+/** `<meta name="generator" content="…">` values. */
+export function generators(html: string): string[] {
+  const out: string[] = [];
+  for (const m of html.matchAll(/<meta\b[^>]*>/gi)) {
+    if (!/name=["']?generator/i.test(m[0])) continue;
+    const content = /content=["']([^"']*)["']/i.exec(m[0])?.[1];
+    if (content) out.push(content.trim());
+  }
+  return out;
+}
+
+/** Checks a homepage against every fingerprint and the Mailchimp forms. Returns the generator tags. */
+export function matchPage(page: Page, ev: Evidence): string[] {
+  const gens = generators(page.html);
+  const cookieNames = page.cookies.map((c) => c.split('=')[0].trim());
+  for (const fp of FINGERPRINTS) {
+    if (fp.generator) for (const g of gens) if (fp.generator.test(g)) ev.add(fp.id, `generator(${g.slice(0, 30)})`, `The homepage says it's made with "${g.slice(0, 80)}" (generator tag)`);
+    if (fp.headers) {
+      for (const [name, re] of Object.entries(fp.headers)) {
+        const value = page.headers[name];
+        if (value === undefined || !re.test(value)) continue;
+        if (name === 'content-security-policy') ev.add(fp.id, `csp(${short(re)})`, `The homepage's security header allows embedding ${snippet(value, re)}`);
+        else ev.add(fp.id, `header(${name})`, `The server answers with the header ${name}: ${value.slice(0, 60)}`);
+      }
+    }
+    const cookie = fp.cookies ? cookieNames.find((n) => fp.cookies?.test(n)) : undefined;
+    if (cookie) ev.add(fp.id, 'cookie', `The homepage sets the cookie ${cookie}`);
+    if (fp.html) for (const re of fp.html) if (re.test(page.html)) ev.add(fp.id, `html(${short(re)})`, `The homepage (${page.url}) contains ${snippet(page.html, re)}`);
+    const custom = fp.test?.(page.html);
+    if (custom) ev.add(fp.id, custom, `The homepage: ${fp.testInfo ?? custom}`);
+  }
+  for (const [name, re] of MAILCHIMP_WEB) if (re.test(page.html)) ev.add('mailchimp', `form(${name})`, `A Mailchimp signup form or link on the homepage: ${snippet(page.html, re)}`);
+  return gens;
+}
+
+/** Checks the answer of a probed subdomain (pim.example.ch, cms.example.ch, …). */
+export function matchSubdomain(page: Page, host: string, ev: Evidence) {
+  const hay = `${Object.entries(page.headers).map(([k, v]) => `${k}: ${v}`).join('\n')}\n${page.html}`;
+  for (const fp of FINGERPRINTS) {
+    const re = fp.sub?.find((r) => r.test(hay));
+    if (re) ev.add(fp.id, `subdomain(${host.split('.')[0]})`, `The subdomain ${host} exists and its page ${page.url} shows ${snippet(hay, re)}`);
+  }
+}
+
+/** Checks a CNAME target. */
+export function matchCname(target: string, label: string, ev: Evidence, domain = '') {
+  const host = domain ? `${label}.${domain}` : `${label}.`;
+  for (const fp of FINGERPRINTS) if (fp.cname?.test(target)) ev.add(fp.id, `cname(${label}→${target})`, `${host} points to ${target} (DNS CNAME), a host of this service`);
+}
+
+// ---- HubSpot (CRM / marketing) ----
+// Products: tracking (analytics script), forms, chat, email (sending domain authenticated),
+// cms (site hosted on HubSpot). Most signals carry the portal (account) id; "-eu1" hosts mean
+// the account lives in HubSpot's EU data centre.
+const HUBSPOT_HTML: [product: string, re: RegExp][] = [
+  ['tracking', /\/\/js(?:-eu1|-na\d)?\.hs-scripts\.com\/(\d+)\.js/g],
+  ['tracking', /\/\/js(?:-eu1|-na\d)?\.hs-analytics\.net\/analytics\/\d+\/(\d+)\.js/g],
+  ['tracking', /id=["']hs-script-loader["']/g],
+  ['forms', /\/\/js(?:-eu1|-na\d)?\.hsforms\.net\//g],
+  ['forms', /\/\/(?:share|forms)(?:-eu1)?\.hsforms\.com\//g],
+  ['forms', /hbspt\.forms\.create\(\s*\{[^}]*?portalId["']?\s*:\s*["']?(\d+)/g],
+  ['chat', /\/\/js(?:-eu1)?\.usemessages\.com\//g],
+];
+
+export const HUBSPOT_PRODUCTS = ['cms', 'email', 'forms', 'chat', 'tracking'];
+
+export class HubSpot {
+  readonly products = new Set<string>();
+  readonly portals = new Map<string, number>();
+  eu = false;
+  /** A HubSpot host was seen (so the region is known). */
+  hostSeen = false;
+
+  /** "123456" and the like come from HubSpot's docs being copied into SPF records. */
+  portal(id: string | undefined) {
+    if (id && /^\d{1,12}$/.test(id) && !/^(?:0+|1234\d*)$/.test(id)) this.portals.set(id, (this.portals.get(id) ?? 0) + 1);
+  }
+
+  get mainPortal(): string {
+    return [...this.portals.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '';
+  }
+
+  get region(): string {
+    return this.eu ? 'eu1' : this.hostSeen ? 'na1' : '';
+  }
+
+  scanHtml(html: string, ev: Evidence) {
+    for (const [product, re] of HUBSPOT_HTML) {
+      for (const m of html.matchAll(re)) {
+        this.hostSeen = true;
+        this.products.add(product);
+        this.portal(m[1]);
+        if (m[0].includes('-eu1')) this.eu = true;
+        ev.add('hubspot', product, `HubSpot ${product} on the homepage: ${snippet(html, new RegExp(re.source))}`);
+      }
+    }
+    if (this.hostSeen && /hubspotusercontent-eu1\.net|js-eu1\.h|-eu1\.hubspot/.test(html)) this.eu = true;
+  }
+
+  dkim(targets: (string | null)[], ev: Evidence) {
+    const target = targets.find((c) => c?.endsWith('hubspotemail.net'));
+    if (target) {
+      this.products.add('email');
+      ev.add('hubspot', 'dkim', `The domain's e-mail signing key (DKIM) points to ${target}: it sends e-mail through HubSpot`);
+    }
+  }
+
+  spf(record: string, ev: Evidence) {
+    const m = /include:(?:(\d+)\.)?[a-z0-9.-]*hubspotemail\.net/i.exec(record);
+    if (!m) return;
+    this.products.add('email');
+    this.portal(m[1]);
+    ev.add('hubspot', 'spf', `The domain's mail settings (SPF record) allow ${m[0]}`);
+  }
+
+  wwwCname(target: string | null) {
+    if (!target || !/hscoscdn|hs-sites/.test(target)) return;
+    this.products.add('cms');
+    this.portal(/^(\d+)\./.exec(target)?.[1]);
+    this.hostSeen = true;
+    if (target.includes('-eu1')) this.eu = true;
+  }
+}
