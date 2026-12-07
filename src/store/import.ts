@@ -7,9 +7,9 @@ import pg from 'pg';
  * so a later restart with the setting still there does nothing. Everything goes in one transaction:
  * if anything fails, this database stays empty and the next start tries again.
  *
- * Rows are read with a cursor (one snapshot of the source) and written in batches through
- * json_populate_recordset, which matches columns by name: a column the source doesn't have yet
- * stays NULL. The activity log isn't moved (it starts fresh here).
+ * Rows are read with a cursor (one snapshot of the source), every value as text, and written in
+ * batches through json_to_recordset with a cast to each column's type; only the columns both sides
+ * have, so a column the source lacks gets its default. The activity log isn't moved.
  */
 
 /** Source table → table here, in an order that respects how they refer to each other. */
@@ -40,11 +40,12 @@ export class ImportError extends Error {
   }
 }
 
-/** Column names the source and the target table both have, in the target's order. */
-async function sharedColumns(source: pg.Client, target: pg.Client, from: string, to: string): Promise<string[]> {
-  const q = 'SELECT column_name AS c FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = $1 ORDER BY ordinal_position';
-  const have = new Set((await source.query<{ c: string }>(q, [from])).rows.map((r) => r.c));
-  return (await target.query<{ c: string }>(q, [to])).rows.map((r) => r.c).filter((c) => have.has(c));
+/** Columns the source and the target table both have, in the target's order, with the target's type. */
+async function sharedColumns(source: pg.Client, target: pg.Client, from: string, to: string): Promise<{ name: string; type: string }[]> {
+  const q = `SELECT a.attname AS name, format_type(a.atttypid, a.atttypmod) AS type FROM pg_attribute a
+    WHERE a.attrelid = to_regclass($1) AND a.attnum > 0 AND NOT a.attisdropped ORDER BY a.attnum`;
+  const have = new Set((await source.query<{ name: string }>(q, [from])).rows.map((r) => r.name));
+  return (await target.query<{ name: string; type: string }>(q, [to])).rows.filter((r) => have.has(r.name));
 }
 
 export interface ImportResult {
@@ -81,17 +82,23 @@ export async function importFromToolbox(sourceUrl: string, targetUrl: string, pr
           continue;
         }
         // Only the columns both sides have: a column the source's (older) table lacks keeps its
-        // default here instead of NULL (scan_cache.updated_at, 7 Dec 2026). Names come from the
+        // default here (scan_cache.updated_at, 7 Dec 2026). Every value travels as Postgres text and
+        // is cast back to the column's type here, so nothing is reinterpreted on the way (a jsonb
+        // `null` stays jsonb `null` instead of becoming a missing value). Names come from the
         // catalogs and the fixed list above, never from a request, and are quoted.
         const columns = await sharedColumns(source, target, from, to);
-        const list = columns.map((c) => `"${c.replace(/"/g, '""')}"`).join(', ');
-        await source.query(`DECLARE c NO SCROLL CURSOR FOR SELECT row_to_json(t) AS r FROM (SELECT ${list} FROM ${from}) t`);
+        const q = (c: string) => `"${c.replace(/"/g, '""')}"`;
+        const list = columns.map((c) => q(c.name)).join(', ');
+        const asText = columns.map((c) => `${q(c.name)}::text AS ${q(c.name)}`).join(', ');
+        const shape = columns.map((c) => `${q(c.name)} text`).join(', ');
+        const cast = columns.map((c) => `r.${q(c.name)}::${c.type}`).join(', ');
+        await source.query(`DECLARE c NO SCROLL CURSOR FOR SELECT row_to_json(t) AS r FROM (SELECT ${asText} FROM ${from}) t`);
         let n = 0;
         try {
           for (;;) {
             const batch = await source.query<{ r: unknown }>(`FETCH ${BATCH} FROM c`);
             if (!batch.rows.length) break;
-            await target.query(`INSERT INTO ${to} (${list}) SELECT ${list} FROM json_populate_recordset(NULL::${to}, $1::json) ON CONFLICT DO NOTHING`, [JSON.stringify(batch.rows.map((x) => x.r))]);
+            await target.query(`INSERT INTO ${to} (${list}) SELECT ${cast} FROM json_to_recordset($1::json) AS r(${shape}) ON CONFLICT DO NOTHING`, [JSON.stringify(batch.rows.map((x) => x.r))]);
             n += batch.rows.length;
             if (Math.floor(n / 200_000) > Math.floor((n - batch.rows.length) / 200_000)) progress(`${to}: ${n.toLocaleString('de-CH')} rows so far.`);
           }

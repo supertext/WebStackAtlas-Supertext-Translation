@@ -50,6 +50,8 @@ describe.skipIf(!base)('import from the Agent Toolbox', () => {
     await c.query(`CREATE TABLE toolbox_access (entry TEXT PRIMARY KEY, added_by TEXT, added_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
     await c.query(`INSERT INTO toolbox_access (entry, added_by) VALUES ('@supertext.ch', 'Sue Super')`);
     await c.query(`INSERT INTO scan_cache (key, value) VALUES ('settings:countries', '{"countries":["ch","de"],"perCountry":50000}')`);
+    // A cached lookup with nothing found: the JSON value null, which must stay JSON null.
+    await c.query(`INSERT INTO scan_cache (key, value) VALUES ('zefix:CHE-000.000.000', 'null'::jsonb)`);
     // An older table in the Toolbox: no updated_at, which is NOT NULL with a default here.
     await c.query('ALTER TABLE scan_cache DROP COLUMN updated_at');
     await c.end();
@@ -62,7 +64,7 @@ describe.skipIf(!base)('import from the Agent Toolbox', () => {
     const progress: string[] = [];
     const result = await importFromToolbox(sourceUrl, targetUrl, (m) => progress.push(m));
     expect(result.status).toBe('imported');
-    expect(result.rows).toMatchObject({ scan_domains: 3, scan_results: 2, scan_access: 1, scan_cache: 1 });
+    expect(result.rows).toMatchObject({ scan_domains: 3, scan_results: 2, scan_access: 1, scan_cache: 2 });
     for (const t of ['scan_domains', 'scan_results', 'scan_cache']) expect(await count(targetUrl, t)).toBe(await count(sourceUrl, t));
     expect(await count(targetUrl, 'scan_access')).toBe(1);
 
