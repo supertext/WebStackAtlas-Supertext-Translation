@@ -6,3 +6,5 @@
 ^https://agent-toolbox
 # Postgres connection strings in the docs
 ^postgres
+# The Agent Toolbox repository is private: GitHub answers 404 to the link checker
+(?i)^https://github\.com/supertext/Supertext-Agent-Toolbox
