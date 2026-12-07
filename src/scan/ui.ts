@@ -18,7 +18,7 @@ const FONTS: Record<string, Buffer> = {
  * script, style and fetch; values from scanned websites are set with textContent.
  */
 
-const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self' data: blob:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
+export const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self' data: blob:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
 
 const HTML = `<!doctype html>
 <html lang="en">
@@ -563,6 +563,13 @@ const HTML = `<!doctype html>
     </section>
   </aside>
   <section class="main">
+    <section class="card pad" aria-labelledby="req-h">
+      <h2 id="req-h">Requests</h2>
+      <p class="sub-h">People who asked for access on the public page. Approve puts their address on the list below; reject removes the request. Requests are kept for 90 days.</p>
+      <p id="req-mail" class="hint"></p>
+      <p id="req-error" class="error" role="alert"></p>
+      <ul id="req-list" class="lists"></ul>
+    </section>
     <section class="card pad" aria-labelledby="acc-h">
       <h2 id="acc-h">Access</h2>
       <p class="sub-h">Who else can sign in with their Supertext account: an address, or a domain for everyone with an address there. They can look at everything and download it; starting scans, changing lists and this list need the SuperAdmin role. Removing an entry signs them out at once.</p>
@@ -1130,6 +1137,10 @@ dialog#how::backdrop { background: rgba(20, 20, 19, .5); }
 .acc-form { display: flex; gap: 10px; margin-top: 18px; }
 .acc-form .field { flex: 1 1 auto; min-width: 0; }
 .acc-form .btn { flex: 0 0 auto; width: auto; padding-left: 28px; padding-right: 28px; }
+.req-actions { display: flex; gap: 8px; flex: 0 0 auto; }
+#req-list .sub { white-space: pre-line; overflow-wrap: anywhere; }
+#req-list li { flex-wrap: wrap; gap: 10px; }
+#req-list .body { flex: 1 1 260px; min-width: 0; }
 #acc-error:empty { display: none; }
 .dom-filters .sort-by .field { min-width: 0; max-width: 240px; }
 .dom-filters .btn { margin-left: auto; }
@@ -1694,7 +1705,7 @@ const JS = `'use strict';
     clearTimeout(actTimer);
     if (v === 'activity') loadActivity(false);
     if (v === 'domains') { fillDomainFilters(); loadDomains(); loadCountryReport(); }
-    if (v === 'access') loadAccess();
+    if (v === 'access') { loadAccess(); loadRequests(); }
     if (v === 'agencies') loadAgencies();
     if (v === 'reports') loadReport();
   }
@@ -2162,6 +2173,38 @@ const JS = `'use strict';
     $('acc-error').textContent = '';
     try { renderAccess(await (await api('/access')).json()); }
     catch (e) { if (e.message !== 'unauthorized') $('acc-error').textContent = e.message; }
+  }
+  // ---- Access requests from the public page ----
+  async function loadRequests() {
+    $('req-error').textContent = '';
+    try { renderRequests(await (await api('/access/requests')).json()); }
+    catch (e) { if (e.message !== 'unauthorized') $('req-error').textContent = e.message; }
+  }
+  async function decideRequest(what, id) {
+    $('req-error').textContent = '';
+    try {
+      const data = await (await api('/access/requests/' + what, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) })).json();
+      renderRequests(data);
+      if (data.entries) loadAccess();
+    } catch (e) {
+      if (e.message !== 'unauthorized') $('req-error').textContent = e.message;
+      loadRequests();
+    }
+  }
+  function renderRequests(data) {
+    $('req-mail').textContent = data.mail ? 'New requests are also sent by e-mail.' : 'E-mail isn’t set up (MAIL_SENDGRID_API_KEY, MAIL_FROM, ACCESS_REQUEST_MAIL_TO), so new requests only show up here.';
+    const items = data.requests.map((r) => h('li', {},
+      h('div', { class: 'body' },
+        h('span', { class: 'name' }, r.name + (r.company ? ', ' + r.company : '')),
+        h('span', { class: 'sub' }, r.email),
+        h('span', { class: 'sub' }, 'Asked ' + when(r.createdAt)),
+        r.message ? h('span', { class: 'sub' }, r.message) : null),
+      h('span', { class: 'req-actions' },
+        h('button', { type: 'button', class: 'btn btn-primary btn-sm', 'aria-label': 'Approve ' + r.email, onclick: () => decideRequest('approve', r.id) }, 'Approve'),
+        h('button', { type: 'button', class: 'btn btn-ghost btn-sm btn-danger', 'aria-label': 'Reject ' + r.email, onclick: () => {
+          if (confirm('Reject the request from ' + r.email + '? They aren’t told.')) decideRequest('reject', r.id);
+        } }, 'Reject'))));
+    $('req-list').replaceChildren(...(items.length ? items : [h('li', { class: 'hint' }, 'No open requests.')]));
   }
   async function changeAccess(path, entry) {
     $('acc-error').textContent = '';

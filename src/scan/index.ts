@@ -16,6 +16,7 @@ import { siteFetcher, type SiteFetcher } from './http.js';
 import { onlyList, Runner } from './runner.js';
 import { MAX_UPLOAD_BYTES, refreshBuiltIn, saveUpload } from './sources.js';
 import { MemoryScanStore, PostgresScanStore, type AllFilter, type DomainList, type DomainQuery, type DomainRow, type Job, type LangFilter, type ScanStore } from './store.js';
+import { publicRoutes } from './public.js';
 import { uiRoutes } from './ui.js';
 
 /**
@@ -49,6 +50,7 @@ export function createSystemScan(options: SystemScanOptions = {}): Tool {
     name: 'system-scan',
     description: 'Finds Swiss websites running a CMS, shop, PIM, Mailchimp or HubSpot that Supertext integrates with (batches or everything, GUI at /ui/system-scan).',
     api: (ctx) => state(ctx).api,
+    public: (ctx) => state(ctx).publicApi,
     ui: () => uiRoutes(),
     start: async (ctx) => {
       const s = state(ctx);
@@ -92,6 +94,7 @@ export const systemScan = createSystemScan();
 
 interface State {
   api: Hono;
+  publicApi: Hono;
   runner: Runner;
   store: ScanStore;
   ready: Promise<void>;
@@ -598,7 +601,8 @@ function build(ctx: ToolContext, options: SystemScanOptions): State {
     return c.json({ ...summary, counts });
   });
 
-  return { api, runner, store, ready, plugins, pruneRuns };
+  const publicApi = publicRoutes({ config: ctx.config, store, runner, plugins, activity: ctx.activity, requests: ctx.requests, mailer: ctx.mailer });
+  return { api, publicApi, runner, store, ready, plugins, pruneRuns };
 }
 
 /**

@@ -8,14 +8,14 @@ import { API, AUTH, testConfig, uiHeaders } from './helpers.js';
 const app = (log?: (line: string) => void) => createApp({ config: testConfig(), scan: createSystemScan({ store: new MemoryScanStore() }), log });
 
 describe('service', () => {
-  it('serves /health without signing in, and sends / to the page', async () => {
+  it('serves /health and the public page without signing in', async () => {
     const a = app();
     const health = await a.request('/health');
     expect(health.status).toBe(200);
     expect(await health.json()).toMatchObject({ status: 'ok' });
     const root = await a.request('/');
-    expect(root.status).toBe(302);
-    expect(root.headers.get('location')).toBe('/ui/system-scan');
+    expect(root.status).toBe(200);
+    expect(await root.text()).toContain('href="/auth/login?next=/ui/system-scan"');
   });
 
   it('has no token API and no MCP endpoint', async () => {

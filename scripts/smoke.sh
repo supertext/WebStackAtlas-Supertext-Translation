@@ -24,11 +24,13 @@ pids+=($!)
 for _ in $(seq 50); do grep -q "issuer" "$work/standin.log" && break; sleep 0.2; done
 grep -q "issuer" "$work/standin.log" || { echo "The stand-ins didn't start (ports in use?)." >&2; cat "$work/standin.log" >&2; exit 1; }
 
+mail_key="SG.smoke-$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 session_secret="smoke-session-secret-$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 PORT=$port PUBLIC_URL="http://127.0.0.1:$port" \
   SCAN_BASE_URL_FOR_TESTS="http://127.0.0.1:$scan_port" SCAN_DNS=doh \
   OIDC_ISSUER="http://127.0.0.1:$oidc_port/person" OIDC_CLIENT_ID=Supertext.PluginHealth.Admin.UI \
   SESSION_SECRET="$session_secret" \
+  MAIL_SENDGRID_API_KEY="$mail_key" MAIL_FROM="Web Stack Atlas <scan@webstackatlas.example>" ACCESS_REQUEST_MAIL_TO=remy@supertext.example \
   DATABASE_URL="${DATABASE_URL:-}" node dist/server.js >"$work/app.log" 2>&1 &
 pids+=($!)
 base="http://127.0.0.1:$port"
@@ -40,7 +42,14 @@ field() { node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const
 
 # The page: public files with a strict CSP; its API refuses everyone not signed in.
 curl -sfI "$base/ui/system-scan" | grep -qi "content-security-policy: default-src 'none'" || fail "page headers"
-[ "$(curl -s -o /dev/null -w '%{redirect_url}' "$base/")" = "$base/ui/system-scan" ] || fail "/ redirect"
+# The public page: landing, statistics, one-site scans and access requests (own origin and header only).
+curl -sf "$base/" | grep -q 'src="/landing.js"' || fail "landing page"
+curl -sfI "$base/landing.js" | grep -qi "content-security-policy: default-src 'none'" || fail "landing headers"
+curl -sf "$base/public/api/stats" | grep -q '"depth":2000' || fail "public stats"
+pub=(-H 'Content-Type: application/json' -H 'X-System-Scan-Public: 1' -H "Origin: $base")
+[ "$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -H "Origin: $base" --data '{"url":"wp.ch"}' "$base/public/api/scan")" = 403 ] || fail "public scan without header"
+curl -s "${pub[@]}" --data '{"url":"https://www.wp.ch/"}' "$base/public/api/scan" | grep -q '"id":"wordpress"' || fail "public scan"
+curl -s "${pub[@]}" --data '{"name":"Grace Hopper","email":"grace.smoke@example.com","company":"Navy"}' "$base/public/api/access-request" | grep -q '"ok":true' || fail "access request"
 [ "$(curl -s -o /dev/null -H 'X-System-Scan-UI: 1' -w '%{http_code}' "$base/ui/system-scan/api/jobs")" = 401 ] || fail "page API without session"
 [ "$(curl -s -o /dev/null -w '%{http_code}' "$base/v1/tools")" = 404 ] || fail "no token API"
 
@@ -52,6 +61,7 @@ callback=$(curl -s -o /dev/null -w '%{redirect_url}' "$authorize")
 landing=$(curl -s -o /dev/null -b "$jar" -c "$jar" -w '%{redirect_url}' "$callback")
 [ "$landing" = "$base/ui/system-scan" ] || fail "sign-in callback: $landing"
 curl -s -b "$jar" "$base/auth/status" | grep -q '"superAdmin":true' || fail "sign-in status"
+curl -s -b "$jar" -H 'X-System-Scan-UI: 1' "$base/ui/system-scan/api/access/requests" | grep -q '"email":"grace.smoke@example.com".*"mail":true' || fail "access requests for SuperAdmins"
 
 api() { curl -s -b "$jar" -H 'X-System-Scan-UI: 1' -H "Origin: $base" "$@"; }
 [ "$(api -o /dev/null -w '%{http_code}' "$base/ui/system-scan/api/jobs")" = 200 ] || fail "page API with session"
@@ -79,11 +89,14 @@ api "$base/ui/system-scan/api/jobs/$job/results.csv" -o "$work/scan.csv"
 for t in mailchimp wordpress shopify hubspot; do grep -q "$t" "$work/scan.csv" || fail "found no $t"; done
 grep -q "Supertext AG" "$work/scan.csv" || fail "Zefix company"
 api "$base/ui/system-scan/api/activity?source=system-scan" | grep -q "Tranco top sites: done" || fail "activity log"
+api "$base/ui/system-scan/api/activity?source=service" | grep -q "New access request (mailed)" || fail "access request mailed to the SendGrid stand-in"
 [ "$(api "$base/ui/system-scan/api/activity?level=error" | field "b=>b.entries.length")" = 0 ] || fail "activity: unexpected errors"
 
 # Nothing secret in the service's log.
 logs=$(cat "$work/app.log")
 grep -qF "$session_secret" <<<"$logs" && fail "session secret in log"
 grep -qE "code=|state=|v2\.|eyJ" <<<"$logs" && fail "sign-in code, state, cookie or ID token in log"
+grep -qF "$mail_key" <<<"$logs" && fail "SendGrid key in log"
+grep -qiE "grace|smoke@example" <<<"$logs" && fail "access request details in log"
 
 echo "Smoke test passed."

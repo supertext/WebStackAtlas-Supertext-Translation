@@ -161,6 +161,29 @@ export class Runner {
     }
   }
 
+  /**
+   * One domain for the public page (a visitor asked): the same detection as scanOne, but nothing
+   * is stored and nothing is looked up in a register; the domain needn't be on a list. Shares
+   * scanOne's limit of three at a time; null when that's reached.
+   */
+  async scanOnly(domain: string): Promise<Row | null | 'busy'> {
+    if (this.singles >= 3) return 'busy';
+    this.singles++;
+    try {
+      this.singleDns ??= this.deps.dns ?? (await chooseDns(this.deps.settings, this.deps.fetch));
+      const row = await scanDomain(domain, {
+        dns: this.singleDns,
+        fetchSite: this.deps.fetchSite,
+        akeneoCt: new Map(),
+        subdomains: [...DEFAULT_SUBDOMAINS],
+        findUid: false,
+      });
+      return row;
+    } finally {
+      this.singles--;
+    }
+  }
+
   /** Tries a database write three times (after 1 s and 3 s). False when it still fails. */
   private async retry(write: () => Promise<unknown>): Promise<boolean> {
     for (const wait of [0, ...(this.deps.retryWaitsMs ?? [1000, 3000])]) {

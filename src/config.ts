@@ -86,6 +86,16 @@ export interface OidcSettings {
   sessionSecret: string;
 }
 
+export interface MailSettings {
+  /** https://api.sendgrid.com (MAIL_SENDGRID_API_BASE, e.g. https://api.eu.sendgrid.com; the test stand-in in tests). */
+  apiBase: string;
+  apiKey: string;
+  /** Sender verified at SendGrid, e.g. "System Scan <scan@webstackatlas.com>". */
+  from: string;
+  /** Who gets the access requests. */
+  to: string;
+}
+
 export interface Config {
   port: number;
   databaseUrl: string;
@@ -98,6 +108,11 @@ export interface Config {
   /** True when PUBLIC_URL is set (otherwise redirect URIs point at localhost). */
   publicUrlSet: boolean;
   scan: ScanSettings;
+  /** E-mail for access requests (SendGrid); null when not set up. */
+  mail: MailSettings | null;
+  /** Public page: visitor scans per address and hour, and for everyone together per hour. */
+  publicScansPerHour: number;
+  publicScansPerHourTotal: number;
   /** Supertext sign-in; null when not set up (the server then refuses to start, see server.ts). */
   oidc: OidcSettings | null;
 }
@@ -113,8 +128,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (!['auto', 'udp', 'doh'].includes(scanDns)) throw new Error('SCAN_DNS must be auto, udp or doh.');
   const commonCrawlGraph = env.SCAN_COMMONCRAWL_GRAPH || 'cc-main-2026-may-jun-jul';
   if (!/^cc-main-[a-z0-9-]+$/.test(commonCrawlGraph)) throw new Error('SCAN_COMMONCRAWL_GRAPH looks like cc-main-2026-may-jun-jul.');
+  const mailKey = env.MAIL_SENDGRID_API_KEY ?? '';
+  const mailBase = (env.MAIL_SENDGRID_API_BASE || 'https://api.sendgrid.com').replace(/\/+$/, '');
+  if (!/^https:\/\/api(\.eu)?\.sendgrid\.com$/.test(mailBase)) throw new Error('MAIL_SENDGRID_API_BASE is https://api.sendgrid.com or https://api.eu.sendgrid.com.');
+  const mailFrom = env.MAIL_FROM ?? '';
+  const mailTo = env.ACCESS_REQUEST_MAIL_TO ?? '';
+  const mail = mailKey && mailFrom && mailTo ? { apiBase: scanStandIn ? `${scanStandIn.replace(/\/+$/, '')}/sendgrid` : mailBase, apiKey: mailKey, from: mailFrom, to: mailTo } : null;
   return {
     port: Number(env.PORT || 8080),
+    mail,
+    publicScansPerHour: clamp(Number(env.PUBLIC_SCANS_PER_HOUR || 5), 0, 1000),
+    publicScansPerHourTotal: clamp(Number(env.PUBLIC_SCANS_PER_HOUR_TOTAL || 60), 0, 10_000),
     databaseUrl: env.DATABASE_URL ?? '',
     importFromDatabaseUrl: env.IMPORT_FROM_DATABASE_URL ?? '',
     dbVolumeMb: clamp(Number(env.DB_VOLUME_MB ?? 5000), 0, 10_000_000),

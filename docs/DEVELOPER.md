@@ -2,14 +2,17 @@
 
 ## What it is
 
-An internal web service with one page: it finds websites (Switzerland, Liechtenstein and 30 other European countries) that run a CMS, shop, PIM or another system Supertext integrates with, reads who builds them (agencies) and scores them as leads. Staff use it in the browser after signing in with their Supertext account. It used to be the *stack scan* tool of the [Supertext Agent Toolbox](https://github.com/supertext/Supertext-Agent-Toolbox) and was split off on 26 November 2026 with its data.
+An internal web service with one staff page and one public page: it finds websites (Switzerland, Liechtenstein and 30 other European countries) that run a CMS, shop, PIM or another system Supertext integrates with, reads who builds them (agencies) and scores them as leads. Staff use it in the browser after signing in with their Supertext account. It used to be the *stack scan* tool of the [Supertext Agent Toolbox](https://github.com/supertext/Supertext-Agent-Toolbox) and was split off on 26 November 2026 with its data.
 
 ## Repository layout
 
 ```
 src/
-  server.ts        start-up: settings, database, activity log, access list, HTTP server
-  app.ts           routes: /health, / → the page, /auth/*, /ui/system-scan (page), /ui/system-scan/api/* (its data)
+  server.ts        start-up: settings, database, activity log, access list, access requests, HTTP server
+  app.ts           routes: /health, / (public page), /public/api/*, /auth/*, /ui/system-scan (page), /ui/system-scan/api/* (its data)
+  landing.ts       the public page (Web Stack Atlas): HTML, CSS and JS as three static files
+  requests.ts      access requests from the public page (table scan_access_requests, 90 days)
+  mail.ts          e-mail through SendGrid (optional)
   config.ts        settings from the environment (see INSTALLATION → Settings)
   types.ts         what the scan gets from the app (ToolContext) and how it is mounted (Tool)
   access.ts        the Access tab's list (table scan_access)
@@ -19,6 +22,7 @@ src/
   errors.ts        ToolError(status, code, message) → {"error": {code, message}}
   scan/            the scan itself:
     index.ts       the page API (Hono routes) and background start-up work
+    public.ts      the public API: statistics, one-site check, access requests (rate limits in memory)
     ui.ts          the page: HTML, CSS and JS as three static files
     detect.ts      one domain: DNS, subdomains, homepage, languages, company, agency
     fingerprints.ts  what each integration is recognised by
@@ -33,19 +37,32 @@ scripts/smoke.sh   the built service against the stand-ins, the way the page use
 
 ## Architecture
 
-Node 22, TypeScript, [Hono](https://hono.dev), `pg`. One process, one replica on Railway. There is **no token API, no CLI and no MCP**: every request for data comes from the page of a signed-in person.
+Node 22, TypeScript, [Hono](https://hono.dev), `pg`. One process, one replica on Railway. There is **no token API, no CLI and no MCP**: every request for data comes from the page of a signed-in person, except the public page's aggregates and its one-site check.
 
 | Path | Who | What |
 | --- | --- | --- |
 | `GET /health` | public | `{"status":"ok","version"}` |
-| `GET /` | public | redirect to `/ui/system-scan` |
+| `GET /`, `/landing.js`, `/landing.css` | public | the public page, static files, same strict CSP |
+| `GET /public/api/stats` | public | aggregates per country (each country's best ranked 2,000 domains, cached 10 minutes): counts and shares, no domains |
+| `POST /public/api/scan`, `POST /public/api/access-request` | public | header `X-System-Scan-Public: 1` **and** `Origin` equal to `PUBLIC_URL`'s (`403 forbidden` otherwise), rate limited per IP (`429 rate_limited`) |
 | `/auth/*` | public | Supertext sign-in (see below) |
 | `GET /ui/system-scan`, `/app.js`, `/app.css`, fonts, logo | public | static files only, strict CSP (`default-src 'none'`, `script-src 'self'`) |
 | `/ui/system-scan/api/*` | signed in | the page's data: session cookie **and** header `X-System-Scan-UI: 1`, and `Origin` (when sent) equal to `PUBLIC_URL`'s; anything but GET/HEAD needs the SuperAdmin role (`403 superadmin_only`) |
 
-The page API (`scan/index.ts`): `GET /tools`, `/settings`, `/summary`, `/lists`, `/domains`, `/domains.csv`, `/domains/:domain`, `/languages`, `/favicon?domain=`, `/jobs`, `/jobs/:id`, `/jobs/:id/results`, `/jobs/:id/results.csv`, `/results`, `/results.csv`, `/agencies`, `/countries`, `/countries/report`, `/report`; `POST /lists/:kind/refresh`, `POST /lists` (upload, body = the file, `?name=`), `DELETE /lists/:id`, `POST /jobs`, `POST /jobs/:id/pause|resume|cancel`, `DELETE /jobs/:id`, `POST /domains/scan`, `PUT /countries`; plus, from `app.ts`, `GET /activity` and the Access list (`GET /access`, `POST /access`, `POST /access/remove`, SuperAdmins only). Errors are `{"error": {code, message}}` with stable codes (USER_GUIDE → *Errors*).
+The page API (`scan/index.ts`): `GET /tools`, `/settings`, `/summary`, `/lists`, `/domains`, `/domains.csv`, `/domains/:domain`, `/languages`, `/favicon?domain=`, `/jobs`, `/jobs/:id`, `/jobs/:id/results`, `/jobs/:id/results.csv`, `/results`, `/results.csv`, `/agencies`, `/countries`, `/countries/report`, `/report`; `POST /lists/:kind/refresh`, `POST /lists` (upload, body = the file, `?name=`), `DELETE /lists/:id`, `POST /jobs`, `POST /jobs/:id/pause|resume|cancel`, `DELETE /jobs/:id`, `POST /domains/scan`, `PUT /countries`; plus, from `app.ts`, `GET /activity`, the Access list (`GET /access`, `POST /access`, `POST /access/remove`) and the access requests (`GET /access/requests` → `{requests, mail}`, `POST /access/requests/approve|reject` with `{id}`), SuperAdmins only. Errors are `{"error": {code, message}}` with stable codes (USER_GUIDE → *Errors*).
 
 The request log is method, path, status and duration: never query strings, headers, cookies or bodies. Messages in the activity log are written by the service, never copied from a request.
+
+### The public API (`scan/public.ts`)
+
+- **`/stats`** reads `fullReport(undefined, 2000)` and `registryStats()`: totals, the 8 leading CMS and site generators across Europe (WordPress add-ons like WPML not counted separately), and per country the scanned and found counts, the multilingual share, its top 3 and the share of each leading system (the map colours by one). Nothing per domain.
+- **`/scan` `{url}`**: `normalizeDomain` with the 32 country endings plus `com net org eu io info biz swiss app dev shop online site co`, else `400 bad_domain`. 60 look-ups per IP and hour. A known domain scanned in the last 90 days answers from `latestResult` (`stored: true`, `scannedAt`). Otherwise `PUBLIC_SCANS_PER_HOUR` per IP and `PUBLIC_SCANS_PER_HOUR_TOTAL` in total apply; a known domain goes through `runner.scanOne` (stored like *Scan again*), an unknown one through `runner.scanOnly` (same detection, default subdomains, no Zefix, **not stored**, an Activity line with the domain and the count). Both share the three-at-a-time limit (`429 busy`). The answer (`publicView`) has the systems (context tools like Microsoft 365 left out) with category and Supertext plugin status, the languages and the title; never the company, agency, score or evidence.
+- **`/access-request` `{name, email, company?, message?, website}`**: 3 per IP and hour; `website` is a honeypot (filled in → `{ok:true}`, nothing stored); `parseRequest` validates; one open request per address (a new one replaces it), at most 200 open. Mailed when `config.mail` is set; the Activity line says only whether it was mailed, never the name or address.
+- Rate limits and caches are in memory (one replica): a restart resets them.
+
+### E-mail (SendGrid)
+
+`mail.ts` sends `POST <MAIL_SENDGRID_API_BASE>/v3/mail/send` with `Authorization: Bearer <MAIL_SENDGRID_API_KEY>` and `{personalizations:[{to:[{email}]}], from:{email,name}, reply_to:{email}, subject, content:[{type:"text/plain", value}]}`; SendGrid answers 202 when it accepts the mail. 10 s timeout; a failure returns false and is never thrown or logged with details. The base is only `https://api.sendgrid.com` or `https://api.eu.sendgrid.com` (EU-region accounts); with `SCAN_BASE_URL_FOR_TESTS` it's the stand-in's `/sendgrid`, which records the mails (`standIn.mails`). SendGrid only sends from a verified sender identity (domain authentication, or single sender verification for testing).
 
 ## Detection
 
@@ -149,6 +166,7 @@ The page keeps the referrer policy `same-origin`: with `no-referrer`, browsers s
 
 - Supertext Plugin Health: `docs/INSTALLATION.md` → *Sign-in with Supertext accounts* and `src/lib/oidc.ts` in [Commando-Center-Supertext-Translation](https://github.com/supertext/Commando-Center-Supertext-Translation).
 - [Content Security Policy: form-action](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Security-Policy/form-action) (also applies to redirects after a form is sent).
+- SendGrid (checked December 2026): [Mail Send API](https://www.twilio.com/docs/sendgrid/api-reference/mail-send/mail-send) · [Sender identity](https://www.twilio.com/docs/sendgrid/for-developers/sending-email/sender-identity) · [Single sender verification](https://www.twilio.com/docs/sendgrid/ui/sending-email/sender-verification)
 
 ## Local development
 
@@ -198,6 +216,7 @@ Dependabot opens weekly PRs: minor and patch grouped, Actions grouped, majors on
 
 ## Known limitations
 
+- The public page's rate limits, its statistics cache and the pending sign-ins are in memory (one replica); a restart resets them.
 - One run at a time. Zefix enrichment of a run over everything is slow (2 requests a second, about 2–3 per company); use *Only* or skip company data.
 - Plugin status (`plugins.ts`) comes from integrations.supertext.com/en/integrations, read at start-up and every 24 hours (in memory). A page with fewer than 10 available plugins is ignored, and until the first successful read a snapshot of 12 November 2026 applies; if the site's markup changes, update `parseIntegrationsPage` and the snapshot.
 - Sorting (`sort.ts`): each key has a fixed SQL expression over the stored row, chosen by key, never built from request text. No index backs these orders: fine for tens of thousands of results.

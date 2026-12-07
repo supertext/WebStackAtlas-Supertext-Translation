@@ -11,11 +11,11 @@
 
 ## Rules (always)
 
-- Only `/health`, `/`, `/auth/*` and the page's static files are public. The page's data comes from `/ui/system-scan/api/*`, which needs the session cookie **and** the `X-System-Scan-UI: 1` header and refuses other origins; anything but GET/HEAD needs the SuperAdmin role. Never add a route that answers data without a signed-in person, and never accept a token or a session in a URL.
+- Only `/health`, `/auth/*`, the pages' static files (`/`, `/landing.*`, `/ui/system-scan/…`) and `/public/api/*` are public. `/public/api/*` gives aggregates only (counts and shares, never domains, companies, agencies or scores), the result of the one site a visitor asks about (systems, languages, title) and takes access requests; its POSTs need `X-System-Scan-Public: 1` and the own `Origin`, and are rate limited. The page's data comes from `/ui/system-scan/api/*`, which needs the session cookie **and** the `X-System-Scan-UI: 1` header and refuses other origins; anything but GET/HEAD needs the SuperAdmin role. Never add a route that answers per-domain data without a signed-in person, and never accept a token or a session in a URL.
 - Sign-in: OIDC against the Person Service, same client as Supertext Plugin Health, `Administrator` role (or the Access list) to look, `SuperAdmin` to change. Pages keep the referrer policy `same-origin` and sign out with `fetch`.
 - Pages are static files with a strict CSP (`script-src 'self'`, no inline styles or scripts); values from scanned websites are set with `textContent` only, never `innerHTML`.
 - **Never log** session secrets, cookies, OAuth codes, ID tokens, query strings or request bodies. The request log is method, path, status, duration. The smoke test greps the log for secrets; keep that.
-- The only secret is `SESSION_SECRET` (Railway variable). Never put a secret in the repo, in chat or in logs.
+- The secrets are `SESSION_SECRET` and the optional `MAIL_SENDGRID_API_KEY` (Railway variables). Names and addresses from access requests never go to a log or the activity log. Never put a secret in the repo, in chat or in logs.
 - Outgoing calls go through `ctx.fetch` with base URLs from `src/config.ts`, except fetching the scanned websites (`scan/http.ts`, with the private-address guard). `SCAN_BASE_URL_FOR_TESTS` must stay refused when `NODE_ENV=production`.
 - Reading a page goes through `withinTime` (`scan/guard.ts`); patterns that run over whole pages must stay linear (bounded quantifiers, anchored starts).
 - Errors are `ToolError(status, code, message)` → `{"error": {code, message}}`. Codes are a contract with the page: don't rename them.

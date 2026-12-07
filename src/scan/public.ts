@@ -1,0 +1,227 @@
+import { Hono, type Context } from 'hono';
+import type { Activity } from '../activity.js';
+import type { Config } from '../config.js';
+import { ToolError } from '../errors.js';
+import type { Mailer } from '../mail.js';
+import { parseRequest, RequestError, type AccessRequests } from '../requests.js';
+import { COUNTRY_NAME, COUNTRY_TLDS } from './countries.js';
+import { normalizeDomain, type Row } from './detect.js';
+import { CATEGORY, CONTEXT_TOOLS, TOOL_NAMES, type Category } from './fingerprints.js';
+import type { PluginCatalog } from './plugins.js';
+import type { Runner } from './runner.js';
+import type { ScanStore } from './store.js';
+
+/**
+ * The public page's API (/public/api): aggregate statistics per country, a scan of one website on
+ * request, and requests for access. No domains, companies, agencies or lead scores from the
+ * database leave through here, except the stored result of the one domain a visitor asks about.
+ * POSTs need the header X-System-Scan-Public: 1 and the service's own Origin (see app.ts) and are
+ * rate limited per address (in memory: one replica).
+ */
+
+/** Each country's best ranked domains the statistics count: every country fully scanned at this depth. */
+export const STATS_DEPTH = 2000;
+/** A stored result younger than this answers a scan request; older ones are scanned again. */
+export const STORED_DAYS = 90;
+/** Top-level domains a visitor may ask about: the 32 countries and the usual generic ones. */
+const SCAN_TLDS = [...COUNTRY_TLDS, 'com', 'net', 'org', 'eu', 'io', 'info', 'biz', 'swiss', 'app', 'dev', 'shop', 'online', 'site', 'co'];
+
+const CATEGORY_NAMES: Record<Category, string> = {
+  cms: 'CMS', ssg: 'Site generator or framework', translation: 'Translation tool', ecommerce: 'E-commerce', pim: 'PIM', email: 'Email marketing',
+  design: 'Design files', docs: 'Documentation and office', support: 'Customer support', collaboration: 'Project management and collaboration',
+  developer: 'Developer tools', automation: 'Automation', data: 'Reporting', ai: 'AI assistants', marketing: 'Marketing', workplace: 'Workplace',
+};
+/** Where a Supertext plugin makes sense to mention. */
+const PLUGIN_CATEGORIES = new Set<Category>(['cms', 'ecommerce', 'pim', 'email', 'marketing', 'support', 'docs', 'design']);
+
+/** Counts per key in a sliding hour. */
+export class HourlyLimit {
+  private readonly hits = new Map<string, number[]>();
+  constructor(private readonly limit: number) {}
+  take(key: string, now = Date.now()): boolean {
+    const recent = (this.hits.get(key) ?? []).filter((t) => now - t < 3_600_000);
+    if (recent.length >= this.limit) {
+      this.hits.set(key, recent);
+      return false;
+    }
+    recent.push(now);
+    this.hits.set(key, recent);
+    if (this.hits.size > 10_000) this.hits.clear();
+    return true;
+  }
+}
+
+export interface PublicDeps {
+  config: Config;
+  store: ScanStore;
+  runner: Runner;
+  plugins: PluginCatalog;
+  activity: Activity;
+  requests: AccessRequests;
+  mailer: Mailer | null;
+}
+
+export interface PublicSystem {
+  id: string;
+  name: string;
+  category: Category | 'other';
+  categoryName: string;
+  /** Supertext's plugin for it: live, planned, or none known. */
+  plugin?: 'live' | 'planned';
+}
+
+/** What a visitor sees about one site: the systems, languages and title, nothing about the company. */
+export function publicView(domain: string, row: Row | null, plugins: PluginCatalog) {
+  const tools = row ? row.tools.split(' ').filter((t) => t && !CONTEXT_TOOLS.has(t)) : [];
+  const systems: PublicSystem[] = tools.map((id) => {
+    const category = CATEGORY.get(id) ?? 'other';
+    // Plain WordPress: Supertext's WordPress plugins (Polylang, WPML) are listed under their own ids.
+    const ids = id === 'wordpress' ? ['wordpress-polylang', 'wordpress-wpml'] : [id];
+    const s = ids.map((i) => plugins.status(i)).find((x) => x === 'live') ?? ids.map((i) => plugins.status(i)).find((x) => x === 'planned');
+    const plugin = category !== 'other' && PLUGIN_CATEGORIES.has(category) && (s === 'live' || s === 'planned') ? s : undefined;
+    return { id, name: TOOL_NAMES[id] ?? id, category, categoryName: category === 'other' ? 'Other' : CATEGORY_NAMES[category], ...(plugin ? { plugin } : {}) };
+  });
+  const languages = row ? row.languages.split(' ').filter(Boolean) : [];
+  return { domain, found: systems.length > 0, systems, languages, title: row?.title ?? '' };
+}
+
+const ip = (c: Context) => (c.req.header('x-forwarded-for') ?? '').split(',')[0].trim() || 'direct';
+
+async function body(c: Context): Promise<Record<string, unknown>> {
+  const text = await c.req.text();
+  if (text.length > 4000) throw new ToolError(413, 'too_large', 'That is too much text.');
+  try {
+    const v = JSON.parse(text) as unknown;
+    if (v && typeof v === 'object' && !Array.isArray(v)) return v as Record<string, unknown>;
+  } catch {
+    /* below */
+  }
+  throw new ToolError(400, 'bad_request', 'Send JSON.');
+}
+
+export function publicRoutes(deps: PublicDeps): Hono {
+  const { store, runner, plugins, activity, requests, mailer, config } = deps;
+  const api = new Hono();
+  const scansPerIp = new HourlyLimit(config.publicScansPerHour);
+  const scansTotal = new HourlyLimit(config.publicScansPerHourTotal);
+  const lookups = new HourlyLimit(60);
+  const asks = new HourlyLimit(3);
+  let stats: { at: number; data: unknown } | null = null;
+
+  /** Per country at each country's best ranked STATS_DEPTH domains: totals and the leading website systems. */
+  api.get('/stats', async (c) => {
+    if (stats && Date.now() - stats.at < 10 * 60_000) return c.json(stats.data);
+    const [{ data, byCountry }, registry] = await Promise.all([store.fullReport(undefined, STATS_DEPTH), store.registryStats()]);
+    const isSystem = (t: string) => (CATEGORY.get(t) === 'cms' || CATEGORY.get(t) === 'ssg') && !t.startsWith('wordpress-');
+    const top = (counts: Record<string, number>, of: number, n: number) =>
+      Object.entries(counts)
+        .filter(([t]) => isSystem(t))
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, n)
+        .map(([id, sites]) => ({ id, name: TOOL_NAMES[id] ?? id, share: of ? Math.round((sites / of) * 1000) / 10 : 0 }));
+    // The leading systems across Europe; per country the share of each (the map colours by one of them).
+    const leading = top(data.tools, data.found, 8);
+    const pct = (n: number, of: number) => (of ? Math.round((n / of) * 1000) / 10 : 0);
+    const countries = byCountry
+      .filter((r) => r.found > 0)
+      .map((r) => ({
+        tld: r.tld,
+        name: COUNTRY_NAME.get(r.tld) ?? r.tld,
+        scanned: r.scanned,
+        found: r.found,
+        multilingual: pct(r.multilingual, r.found),
+        systems: top(data.toolsByCountry[r.tld] ?? {}, r.found, 3),
+        shares: Object.fromEntries(leading.map((t) => [t.id, pct((data.toolsByCountry[r.tld] ?? {})[t.id] ?? 0, r.found)])),
+      }));
+    const found = countries.reduce((t, r) => t + r.found, 0);
+    const multilingual = byCountry.reduce((t, r) => t + r.multilingual, 0);
+    const out = {
+      at: new Date().toISOString(),
+      depth: STATS_DEPTH,
+      totals: {
+        known: registry.total,
+        scannedEver: registry.scanned,
+        sitesFoundEver: Object.values(registry.foundByCountry).reduce((t, n) => t + n, 0),
+        countries: countries.length,
+        found,
+        multilingual: found ? Math.round((multilingual / found) * 1000) / 10 : 0,
+      },
+      systems: leading,
+      countries,
+    };
+    stats = { at: Date.now(), data: out };
+    return c.json(out);
+  });
+
+  /** One website: our stored result when we have a recent one, else a fresh scan (rate limited). */
+  api.post('/scan', async (c) => {
+    const b = await body(c);
+    const domain = normalizeDomain(String(b.url ?? '').slice(0, 300), SCAN_TLDS);
+    if (!domain) throw new ToolError(400, 'bad_domain', 'Enter a website address such as example.ch (Swiss, Liechtenstein and European country domains, .com, .eu, .org and a few more).');
+    if (!lookups.take(ip(c))) throw new ToolError(429, 'rate_limited', 'Too many look-ups from your address. Try again in an hour.');
+    const known = await store.knownDomain(domain);
+    const recent = (at: string | null | undefined) => !!at && Date.now() - Date.parse(at) < STORED_DAYS * 86_400_000;
+    if (known && recent(known.lastScannedAt)) {
+      const latest = await store.latestResult(domain);
+      return c.json({ ...publicView(domain, latest?.row ?? null, plugins), scannedAt: known.lastScannedAt, stored: true });
+    }
+    if (!scansPerIp.take(ip(c))) throw new ToolError(429, 'rate_limited', `You can have ${config.publicScansPerHour} new websites scanned per hour. Try again later.`);
+    if (!scansTotal.take('all')) throw new ToolError(429, 'rate_limited', 'Many people are scanning right now. Try again in a little while.');
+    let row: Row | null;
+    if (known) {
+      const result = await runner.scanOne(domain);
+      if (!result) throw new ToolError(429, 'busy', 'Three websites are being scanned already; try again in a moment.');
+      row = (await store.latestResult(domain))?.row ?? null;
+    } else {
+      const r = await runner.scanOnly(domain);
+      if (r === 'busy') throw new ToolError(429, 'busy', 'Three websites are being scanned already; try again in a moment.');
+      row = r;
+      activity.info('system-scan', `${domain} scanned from the public page (not on a list, not stored): ${publicView(domain, row, plugins).systems.length} systems found.`);
+    }
+    return c.json({ ...publicView(domain, row, plugins), scannedAt: new Date().toISOString(), stored: false });
+  });
+
+  /** A request for access: stored for the SuperAdmins (Access tab) and mailed when e-mail is set up. */
+  api.post('/access-request', async (c) => {
+    const b = await body(c);
+    if (!asks.take(ip(c))) throw new ToolError(429, 'rate_limited', 'Too many requests from your address. Try again in an hour.');
+    // A field people don't see: bots fill it in. Answer as if it worked.
+    if (typeof b.website === 'string' && b.website.trim()) return c.json({ ok: true });
+    let input;
+    try {
+      input = parseRequest(b);
+    } catch (e) {
+      if (e instanceof RequestError) throw new ToolError(400, e.code, e.message);
+      throw e;
+    }
+    let saved;
+    try {
+      saved = await requests.add(input);
+    } catch (e) {
+      if (e instanceof RequestError) throw new ToolError(429, e.code, e.message);
+      throw e;
+    }
+    let mailed = false;
+    if (mailer) {
+      mailed = await mailer.send({
+        subject: `System Scan: access request from ${saved.name}${saved.company ? ` (${saved.company})` : ''}`,
+        replyTo: saved.email,
+        text: [
+          `${saved.name} asks for access to the System Scan.`,
+          '',
+          `E-mail: ${saved.email}`,
+          `Company: ${saved.company || '–'}`,
+          '',
+          saved.message || '(no message)',
+          '',
+          `Approve or reject it on the Access tab: ${config.publicUrl}/ui/system-scan#access`,
+        ].join('\n'),
+      });
+    }
+    // No name or address in the log: it's personal data.
+    activity.info('service', `New access request (${mailer ? (mailed ? 'mailed' : 'the e-mail could not be sent') : 'e-mail is not set up'}); see the Access tab.`);
+    return c.json({ ok: true });
+  });
+
+  return api;
+}

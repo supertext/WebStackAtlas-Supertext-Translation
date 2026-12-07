@@ -34,6 +34,8 @@ export interface ScanStandIn {
   url: string;
   options: ScanStandInOptions;
   log: { method: string; path: string }[];
+  /** Mails sent to the SendGrid stand-in (/sendgrid/v3/mail/send). */
+  mails: { authorization: string; body: Record<string, unknown> }[];
   close(): Promise<void>;
 }
 
@@ -62,6 +64,7 @@ export const DEFAULT_SITES: Record<string, string> = {
 export async function startScanStandIn(options: ScanStandInOptions = {}): Promise<ScanStandIn> {
   const zone = options.zone ?? DEFAULT_ZONE;
   const log: ScanStandIn['log'] = [];
+  const mails: ScanStandIn['mails'] = [];
   const server = createServer((req, res) => {
     handle(req, res).catch(() => {
       res.statusCode = 500;
@@ -79,6 +82,15 @@ export async function startScanStandIn(options: ScanStandInOptions = {}): Promis
       res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
     };
 
+    if (u.pathname === '/sendgrid/v3/mail/send' && req.method === 'POST') {
+      const chunks: Buffer[] = [];
+      for await (const c of req) chunks.push(c as Buffer);
+      const authorization = String(req.headers.authorization ?? '');
+      if (!authorization.startsWith('Bearer ')) return send(401, { errors: [{ message: 'unauthorized' }] });
+      mails.push({ authorization, body: JSON.parse(Buffer.concat(chunks).toString('utf8')) as Record<string, unknown> });
+      res.writeHead(202);
+      return res.end();
+    }
     if (u.pathname === '/doh') {
       const name = (u.searchParams.get('name') ?? '').toLowerCase().replace(/\.$/, '');
       const type = u.searchParams.get('type') as 'TXT' | 'CNAME' | 'A';
@@ -170,6 +182,7 @@ export async function startScanStandIn(options: ScanStandInOptions = {}): Promis
     url,
     options,
     log,
+    mails,
     close: () =>
       new Promise<void>((resolve) => {
         server.closeAllConnections?.();

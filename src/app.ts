@@ -5,6 +5,9 @@ import { authRoutes } from './auth/routes.js';
 import type { SessionUser } from './auth/session.js';
 import type { Config } from './config.js';
 import { ToolError } from './errors.js';
+import { landingRoutes } from './landing.js';
+import { sendgridMailer, type Mailer } from './mail.js';
+import { AccessRequests } from './requests.js';
 import { systemScan } from './scan/index.js';
 import type { DiskMeter } from './store/disk.js';
 import type { Tool, ToolContext } from './types.js';
@@ -26,6 +29,10 @@ export interface AppOptions {
   access?: AccessList;
   /** How full the Postgres volume is (default: none). */
   disk?: DiskMeter | null;
+  /** Requests for access from the public page (default: in memory). */
+  requests?: AccessRequests;
+  /** E-mail for access requests (default: from the settings, none without them). */
+  mailer?: Mailer | null;
   /** Request log lines (method, path without query, status, ms). Off in tests. */
   log?: (line: string) => void;
 }
@@ -43,6 +50,8 @@ export function createApp(options: AppOptions) {
     fetch: options.fetch ?? fetch,
     activity: options.activity ?? new Activity({ console: false }),
     disk: options.disk ?? null,
+    requests: options.requests ?? new AccessRequests(),
+    mailer: options.mailer !== undefined ? options.mailer : sendgridMailer(config, options.fetch ?? fetch),
   };
   const access = options.access ?? new AccessList();
   const app = new Hono();
@@ -58,7 +67,20 @@ export function createApp(options: AppOptions) {
   }
 
   app.get('/health', (c) => c.json({ status: 'ok', version: VERSION }));
-  app.get('/', (c) => c.redirect(PAGE, 302));
+  // The public page (static files) and its API: statistics, one-site scans, access requests.
+  app.route('/', landingRoutes());
+  const origin = new URL(config.publicUrl).origin;
+  app.use('/public/api/*', async (c, next) => {
+    if (c.req.method !== 'GET' && c.req.method !== 'HEAD') {
+      // Only the public page itself: its header and the service's own origin (no forms from other sites).
+      if (c.req.header('x-system-scan-public') !== '1' || c.req.header('origin') !== origin) {
+        throw new ToolError(403, 'forbidden', 'Only the System Scan’s own page can send this.');
+      }
+    }
+    c.header('Cache-Control', 'no-store');
+    await next();
+  });
+  app.route('/public/api', scan.public(ctx));
 
   // The activity log and the database disk, for the Activity tab.
   const activity = async (c: Context) => {
@@ -117,6 +139,41 @@ export function createApp(options: AppOptions) {
       throw e;
     }
     return accessList(c);
+  });
+  // Requests for access from the public page: SuperAdmins approve (address onto the list) or reject.
+  const requestId = async (c: Context) => {
+    const text = await c.req.text();
+    try {
+      const id = (JSON.parse(text) as { id?: unknown }).id;
+      if (typeof id === 'string' && ctx.requests.get(id)) return id;
+    } catch {
+      /* below */
+    }
+    throw new ToolError(404, 'not_found', 'That request isn’t open any more.');
+  };
+  accessRoutes.get('/requests', (c) => {
+    adminOnly(c);
+    return c.json({ requests: ctx.requests.list(), mail: !!ctx.mailer });
+  });
+  accessRoutes.post('/requests/approve', async (c) => {
+    const who = adminOnly(c);
+    const id = await requestId(c);
+    const req = ctx.requests.get(id)!;
+    try {
+      await access.add(req.email, who.name);
+    } catch (e) {
+      if (e instanceof AccessError) throw new ToolError(400, e.code, e.message);
+      throw e;
+    }
+    await ctx.requests.remove(id);
+    ctx.activity.info('service', `${who.name} approved an access request (${access.list().length} entries on the list).`);
+    return c.json({ requests: ctx.requests.list(), mail: !!ctx.mailer, entries: access.list() });
+  });
+  accessRoutes.post('/requests/reject', async (c) => {
+    const who = adminOnly(c);
+    await ctx.requests.remove(await requestId(c));
+    ctx.activity.info('service', `${who.name} rejected an access request.`);
+    return c.json({ requests: ctx.requests.list(), mail: !!ctx.mailer });
   });
   accessRoutes.post('/remove', async (c) => {
     const who = adminOnly(c);

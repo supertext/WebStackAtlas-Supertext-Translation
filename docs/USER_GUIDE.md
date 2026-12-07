@@ -2,6 +2,16 @@
 
 Finds websites that run a system Supertext integrates with (CMS, shop, PIM and more), who builds them, and how good a lead each one is, for sales and partner work. Open **https://www.webstackatlas.com** and *Sign in with Supertext* with your Supertext account (staff with the `Administrator` role, as for Plugin Health, or someone on the *Access* list). There is no token, CLI or MCP: everything happens on the page, and the CSV downloads take the results elsewhere.
 
+## The public page
+
+**https://www.webstackatlas.com** itself is public (no sign-in), for prospects, partners and anyone curious:
+
+- **The map and figures:** per country the share of sites on each of the leading website systems (CMS and site generators), counted over each country's best ranked 2,000 domains so countries compare fairly. Pick a system to colour the map by it; pick a country for its top three. Counts only: no domains, companies, agencies or lead scores.
+- **Check a website:** enter an address (Swiss, Liechtenstein or another of the 32 country endings, or `.com`, `.eu`, `.org` and a few more). If we scanned it in the last 90 days, you see that result and its date; otherwise it's scanned at once (a few seconds). It shows the systems by category, the languages, and where Supertext has a plugin (or one planned). A website not on our lists is scanned without being stored. Each visitor can start 5 new scans an hour (answers from stored results don't count).
+- **Request access:** name, e-mail, company and a note. The request lands on the *Access* tab (below) and, when e-mail is set up, in Remy's inbox; the reply goes to the address given.
+
+Staff use *Sign in* at the top right.
+
 ## The page
 
 The page opens the most recently finished scan. *How detection works* (top right) explains what the scan looks at and lists, per integration, the signals it is recognised by; narrow the results with *Show* above the integrations (*Only where Supertext has a plugin*, or *Plugin available or planned*: the tally, the tools shown, the table and the download then only count sites with such an integration; context-only signals like Microsoft 365 or the Adobe account record never count), sort them with *Sort by* above the table (the download follows the same order; the page remembers your choice in this browser); select a tool in the results (tap it on a phone) to see what exactly was found on that site: the URL, header, DNS record or page text, in words. Results scanned before 12 November 2026 show the short signals in words instead.
@@ -90,3 +100,5 @@ What the service did in the background, newest first: downloads (start, every 10
 ## Access
 
 Who can sign in with a Supertext account: always the roles `Administrator` and `SuperAdmin` and the addresses set on Railway (`OIDC_ALLOWED_EMAILS`), plus the addresses and `@domains` on the *Access* tab. Everyone signed in looks at results, domains and activity and downloads CSVs. Only **SuperAdmins** (Person Service role `SuperAdmin`) start and manage runs, update and upload lists, and see and change the *Access* list. People on the list sign in with their own Supertext account as usual; removing their entry signs them out at their next click.
+
+**Requests** at the top of the *Access* tab come from the public page's *Request access* form, newest first, with name, company, address, note and when they asked. *Approve* puts the address on the list (they can sign in with a Supertext account for that address); *Reject* removes the request without telling them. Open requests are kept for 90 days. The card also says whether new requests are e-mailed. The e-mail links straight to this tab (`#access`).

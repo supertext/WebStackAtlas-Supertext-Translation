@@ -7,7 +7,8 @@ For Remy: hosting on Railway, settings, the sign-in client, and moving the data 
 - One Railway service, **Website-System-Scan**, in the project *supertext-cms-demos*, built from this repository's `Dockerfile`. Every push to `main` deploys.
 - Its own database **`supertext_system_scan`** on the shared Postgres (created on first start).
 - Staff sign in with their Supertext account (Person Service, the same client as Supertext Plugin Health). There is no token: nothing to hand out.
-- Outbound only: DNS lookups and web requests to the scanned sites, Tranco, Common Crawl, Zefix, crt.sh and integrations.supertext.com.
+- `/` is a public page: Europe-wide statistics (counts only, no domains), a check of one website, and a form to request access. Requests show up on the *Access* tab and, with SendGrid set up (step 2, *E-mail*), are mailed to you.
+- Outbound only: DNS lookups and web requests to the scanned sites, Tranco, Common Crawl, Zefix, crt.sh, integrations.supertext.com and, when set up, SendGrid.
 
 ## 1. Secret
 
@@ -18,6 +19,8 @@ openssl rand -base64 48     # SESSION_SECRET
 ```
 
 Changing it later signs everyone out; nothing else depends on it.
+
+Optional: a SendGrid API key for the access-request e-mails (`MAIL_SENDGRID_API_KEY`, see *E-mail* below). It goes into Railway the same way.
 
 ## 2. Railway
 
@@ -53,10 +56,23 @@ Service **Website-System-Scan** in *supertext-cms-demos*:
 | `SCAN_COMMONCRAWL_GRAPH` | no | The Common Crawl web graph release, default `cc-main-2026-may-jun-jul`. Common Crawl publishes a new one every few months |
 | `SCAN_ZEFIX_RPS` | no | Zefix requests per second, default `2` |
 | `SCAN_DNS_TIMEOUT_MS`, `SCAN_HTTP_TIMEOUT_MS` | no | Default `3000` and `8000` |
+| `MAIL_SENDGRID_API_KEY` | no | SendGrid API key for the access-request e-mails. Without it (or without the next two) requests only appear on the *Access* tab |
+| `MAIL_FROM` | no | Sender, a verified SendGrid sender identity, e.g. `Web Stack Atlas <scan@webstackatlas.com>` |
+| `ACCESS_REQUEST_MAIL_TO` | no | Who gets the requests, e.g. `remy@supertext.com`. Reply goes to the person who asked |
+| `MAIL_SENDGRID_API_BASE` | no | `https://api.sendgrid.com` (default) or `https://api.eu.sendgrid.com` for an EU-region SendGrid account; nothing else is accepted |
+| `PUBLIC_SCANS_PER_HOUR` | no | New website scans one visitor (IP address) may start per hour on the public page, default `5`. Answers from stored results (scanned in the last 90 days) don't count |
+| `PUBLIC_SCANS_PER_HOUR_TOTAL` | no | New public scans per hour for everyone together, default `60` |
 
 `SCAN_BASE_URL_FOR_TESTS` is for local tests only: the service refuses to start with it in production. It also refuses to start without the sign-in settings (nobody could use it), with a `SESSION_SECRET` shorter than 32 characters, or with an issuer or `PUBLIC_URL` that isn't https in production.
 
 Check: `<PUBLIC_URL>/health` answers `{"status":"ok","version":"…"}`.
+
+### E-mail (SendGrid, optional)
+
+1. In SendGrid, verify the sender: *Settings → Sender Authentication*, best by authenticating the domain (`webstackatlas.com` or `supertext.com`); SendGrid only sends from a verified sender identity. Single sender verification is meant for testing.
+2. Create an API key (*Settings → API Keys*) and put it into Railway as `MAIL_SENDGRID_API_KEY`, never in the repo or a chat.
+3. Set `MAIL_FROM` to the verified address and `ACCESS_REQUEST_MAIL_TO` to yours, then deploy.
+4. Check: send a request on the public page. The *Activity* tab says *New access request (mailed)*; *the e-mail could not be sent* means SendGrid refused it (usually the sender isn't verified or the key is wrong).
 
 ## 3. Sign-in with Supertext accounts
 
@@ -117,4 +133,5 @@ The copy needs about as much free space on the Postgres volume as the scan takes
 | A download stops with *The database disk is … % full*, or an upload with `disk_full` | The Postgres volume is close to full (85 % of `DB_VOLUME_MB`). Make the volume larger (Railway → Postgres → volume → Settings), set `DB_VOLUME_MB` to the new size and start the download again |
 | Postgres crash-loops with `No space left on device` (all demos down) | The volume is full. Grow it in Railway as above; if Postgres then has no running deployment, redeploy its last deployment |
 | The page shows *The System Scan isn't answering* | The service is down or restarting. Railway → Website-System-Scan → Deployments and logs; the *Activity* tab says what happened last |
+| No e-mail for access requests | The *Access* tab says whether e-mail is set up. *Activity* says *the e-mail could not be sent*: check the SendGrid key and that `MAIL_FROM` is a verified sender (step 2, *E-mail*) |
 | The Activity log says *skipped <domain>, reading the page took longer than 3 s* | That site's page made the detection slow; the domain counts as an error and the run goes on. If it happens often, report the domain |

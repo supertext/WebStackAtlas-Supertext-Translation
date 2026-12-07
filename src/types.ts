@@ -1,6 +1,8 @@
 import type { Hono } from 'hono';
 import type { Activity } from './activity.js';
 import type { Config } from './config.js';
+import type { Mailer } from './mail.js';
+import type { AccessRequests } from './requests.js';
 import type { DiskMeter } from './store/disk.js';
 
 /** What the scan gets from the service. */
@@ -12,6 +14,10 @@ export interface ToolContext {
   activity: Activity;
   /** How full the Postgres volume is; null without a database. */
   disk: DiskMeter | null;
+  /** Requests for access from the public page. */
+  requests: AccessRequests;
+  /** E-mail for the access requests; null when not set up. */
+  mailer: Mailer | null;
 }
 
 /**
@@ -23,6 +29,8 @@ export interface Tool {
   description: string;
   api(ctx: ToolContext): Hono;
   ui(ctx: ToolContext): Hono;
+  /** The public page's API, mounted at /public/api (see scan/public.ts). */
+  public(ctx: ToolContext): Hono;
   /** Background work after start-up. Never throws. */
   start?(ctx: ToolContext): Promise<void>;
 }
