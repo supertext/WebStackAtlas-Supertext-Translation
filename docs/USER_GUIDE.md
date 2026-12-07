@@ -1,6 +1,6 @@
 # User guide: Supertext Website System Scan
 
-Finds websites that run a system Supertext integrates with (CMS, shop, PIM and more), who builds them, and how good a lead each one is, for sales and partner work. Open **https://website-system-scan-production.up.railway.app** and *Sign in with Supertext* with your Supertext account (staff with the `Administrator` role, as for Plugin Health, or someone on the *Access* list). There is no token, CLI or MCP: everything happens on the page, and the CSV downloads take the results elsewhere.
+Finds websites that run a system Supertext integrates with (CMS, shop, PIM and more), who builds them, and how good a lead each one is, for sales and partner work. Open **https://www.webstackatlas.com** and *Sign in with Supertext* with your Supertext account (staff with the `Administrator` role, as for Plugin Health, or someone on the *Access* list). There is no token, CLI or MCP: everything happens on the page, and the CSV downloads take the results elsewhere.
 
 ## The page
 

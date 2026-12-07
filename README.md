@@ -2,7 +2,7 @@
 
 An internal Supertext service that finds websites running a system Supertext integrates with (CMS, shop, PIM, help desk, marketing and more), in Switzerland, Liechtenstein and 30 other European countries. For each site it shows what it runs and how it was recognised, its languages, the company behind it (Swiss commercial register), the web agency that built it and a lead score. Reports compare systems and languages across countries.
 
-- **Use it:** sign in with your Supertext account on the page. [User guide](docs/USER_GUIDE.md).
+- **Use it:** https://www.webstackatlas.com, sign in with your Supertext account. [User guide](docs/USER_GUIDE.md).
 - **Run it:** Railway service with its own database on the shared Postgres. [Installation](docs/INSTALLATION.md).
 - **Work on it:** Node 22, TypeScript, Hono, Postgres. [Developer guide](docs/DEVELOPER.md).
 

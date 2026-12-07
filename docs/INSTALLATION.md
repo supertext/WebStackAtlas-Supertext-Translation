@@ -26,7 +26,7 @@ Service **Website-System-Scan** in *supertext-cms-demos*:
 - **Source:** the GitHub repo `supertext/Website-System-Scan`, branch `main`.
 - **Build:** Dockerfile `Dockerfile` at the repo root (set on the service; Railway ignores `railway.json`).
 - **Health check:** path `/health`.
-- **Networking:** a public domain → port 8080 (Railway's own, e.g. `website-system-scan-production.up.railway.app`, or a custom one).
+- **Networking:** a public domain → port 8080 (**www.webstackatlas.com**, DNS at cyon: `www` CNAME to the target Railway shows; Railway's own `website-system-scan-production.up.railway.app` also answers).
 - **Region:** like the other services (Amsterdam). **Replicas:** 1 (runs, pending sign-ins and caches live in the process).
 - **Volume:** not needed: everything is in Postgres.
 
@@ -35,7 +35,7 @@ Service **Website-System-Scan** in *supertext-cms-demos*:
 | Variable | Required | Value |
 | --- | --- | --- |
 | `DATABASE_URL` | yes | `postgresql://${{Postgres.PGUSER}}:${{Postgres.PGPASSWORD}}@${{Postgres.RAILWAY_PRIVATE_DOMAIN}}:5432/supertext_system_scan` (the shared Postgres, own database, created on first start). Without it everything is in memory and lost on restart |
-| `PUBLIC_URL` | yes | The service's address with `https://`, without trailing slash, e.g. `https://website-system-scan-production.up.railway.app`. The Person Service sends people back to `<PUBLIC_URL>/auth/callback` |
+| `PUBLIC_URL` | yes | The service's address with `https://`, without trailing slash, e.g. `https://www.webstackatlas.com`. The Person Service sends people back to `<PUBLIC_URL>/auth/callback` |
 | `OIDC_ISSUER` | yes | The Person Service: `https://www.supertext.com/person`. https only |
 | `OIDC_CLIENT_ID` | yes | `Supertext.PluginHealth.Admin.UI`, the client Supertext Plugin Health uses (see *3. Sign-in*) |
 | `SESSION_SECRET` | yes | From step 1 (at least 32 characters); signs the session cookies |
@@ -68,12 +68,12 @@ Staff open the page with their Supertext account, the same login as Supertext Pl
    "RedirectUris": [
      "https://pluginhealth.supertext.com/auth/callback",
      "https://agent-toolbox-production.up.railway.app/auth/callback",
-     "https://website-system-scan-production.up.railway.app/auth/callback"
+     "https://www.webstackatlas.com/auth/callback"
    ],
    "PostLogoutRedirectUris": [
      "https://pluginhealth.supertext.com/login",
      "https://agent-toolbox-production.up.railway.app/auth/signed-out",
-     "https://website-system-scan-production.up.railway.app/auth/signed-out"
+     "https://www.webstackatlas.com/auth/signed-out"
    ],
    ```
 

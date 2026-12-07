@@ -3,6 +3,7 @@
 ^https?://localhost
 # The service's own address (needs a sign-in; the Railway domain may change)
 ^https://website-system-scan
+^https://www\.webstackatlas\.com
 ^https://agent-toolbox
 # Postgres connection strings in the docs
 ^postgres

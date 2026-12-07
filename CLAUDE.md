@@ -33,7 +33,7 @@
 
 ## Hosting
 
-Railway project *supertext-cms-demos*, service **Website-System-Scan**, port 8080, `Dockerfile` (set on the service; Railway ignores `railway.json`), health check `/health`, own database `supertext_system_scan` on the shared Postgres. Don't `export-ignore` anything the Dockerfile copies.
+Railway project *supertext-cms-demos*, service **Website-System-Scan** (`46cf7bfe-1ef8-459f-848c-0bfe886b381b`), https://www.webstackatlas.com (DNS at cyon) → port 8080, `Dockerfile` (set on the service; Railway ignores `railway.json`), health check `/health`, own database `supertext_system_scan` on the shared Postgres. Don't `export-ignore` anything the Dockerfile copies.
 
 ## Checks and alerts
 
