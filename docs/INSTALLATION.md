@@ -92,9 +92,9 @@ The scan's tables move from the Toolbox's database `supertext_toolbox` into `sup
    IMPORT_FROM_DATABASE_URL=postgresql://${{Postgres.PGUSER}}:${{Postgres.PGPASSWORD}}@${{Postgres.RAILWAY_PRIVATE_DOMAIN}}:5432/supertext_toolbox
    ```
 
-2. Deploy. At start the service creates its tables and, only if it has no domains and no results yet, copies `scan_cache`, `scan_lists`, `scan_list_domains`, `scan_domains`, `scan_hosts`, `scan_jobs`, `scan_job_domains`, `scan_results` and the Access list (`toolbox_access` → `scan_access`) in one transaction (`src/store/import.ts`). `/health` answers from the first second; the page says *starting* until the copy is done (about a minute per 6 million rows on a local disk). The activity log isn't moved.
+2. Deploy. At start the service creates its tables and, only if it has no domains and no results yet, copies `scan_cache`, `scan_lists`, `scan_list_domains`, `scan_domains`, `scan_hosts`, `scan_jobs`, `scan_job_domains`, `scan_results` and the Access list (`toolbox_access` → `scan_access`) in one transaction (`src/store/import.ts`). `/health` answers from the first second; the page says *starting* until the copy is done (on Railway in December 2026: 3 min 41 s for 7.6 million rows). The activity log isn't moved.
 3. The *Activity* tab says `Import done in … s: scan_domains …, scan_results …`. Compare with the Toolbox (same known domains, sites found and runs). If it says `Import failed`, nothing was copied and the next start tries again.
-4. Remove `IMPORT_FROM_DATABASE_URL` (a restart with it still there does nothing, but it keeps a way into the Toolbox's database).
+4. Remove `IMPORT_FROM_DATABASE_URL` or set it empty (a restart with it still there does nothing, but it keeps a way into the Toolbox's database).
 5. Remove the scan from the Toolbox (its own change), then drop its scan tables from `supertext_toolbox` to free the disk (they take about as much as the copy).
 
 The copy needs about as much free space on the Postgres volume as the scan takes now (check the *Activity* tab's disk figure first; 85 % of `DB_VOLUME_MB` is the limit for downloads).
