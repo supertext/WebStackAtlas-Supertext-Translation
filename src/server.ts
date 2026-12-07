@@ -6,7 +6,7 @@ import { loadConfig } from './config.js';
 import { PostgresScanStore } from './scan/store.js';
 import { ensureDatabase } from './store/database.js';
 import { PostgresDiskMeter } from './store/disk.js';
-import { importFromToolbox } from './store/import.js';
+import { ImportError, importFromToolbox } from './store/import.js';
 import { VERSION } from './version.js';
 
 const config = loadConfig();
@@ -67,9 +67,10 @@ async function importOnce(databaseUrl: string, sourceUrl: string, activity: Acti
     const counts = Object.entries(result.rows).map(([t, n]) => `${t} ${n.toLocaleString('de-CH')}`).join(', ');
     activity.info('service', `Import done in ${Math.round(result.ms / 1000)} s: ${counts}. Remove IMPORT_FROM_DATABASE_URL.`);
   } catch (error) {
-    // Only the error's type and Postgres code: the message could contain a connection string.
+    // ImportError's message names the table, code and column only; any other error could carry a connection string.
     const code = (error as { code?: string }).code;
-    activity.error('service', `Import failed (${error instanceof Error ? error.name : 'error'}${code ? ` ${code}` : ''}); nothing was imported. It runs again at the next start.`);
+    const what = error instanceof ImportError ? error.message : `${error instanceof Error ? error.name : 'error'}${code ? ` ${code}` : ''}`;
+    activity.error('service', `Import failed (${what}); nothing was imported. It runs again at the next start.`);
   }
 }
 

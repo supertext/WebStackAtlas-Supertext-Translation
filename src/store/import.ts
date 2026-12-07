@@ -27,6 +27,26 @@ export const IMPORTED_TABLES: [string, string][] = [
 
 const BATCH = 2000;
 
+/** Which table failed, with the Postgres code: enough to fix it, and nothing from the rows or the connection. */
+export class ImportError extends Error {
+  readonly code?: string;
+  readonly column?: string;
+  constructor(readonly table: string, cause: unknown) {
+    const e = cause as { code?: string; column?: string };
+    super(`${table}: Postgres ${e?.code ?? 'error'}${e?.column ? ` (column ${e.column})` : ''}`);
+    this.name = 'ImportError';
+    this.code = e?.code;
+    this.column = e?.column;
+  }
+}
+
+/** Column names the source and the target table both have, in the target's order. */
+async function sharedColumns(source: pg.Client, target: pg.Client, from: string, to: string): Promise<string[]> {
+  const q = 'SELECT column_name AS c FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = $1 ORDER BY ordinal_position';
+  const have = new Set((await source.query<{ c: string }>(q, [from])).rows.map((r) => r.c));
+  return (await target.query<{ c: string }>(q, [to])).rows.map((r) => r.c).filter((c) => have.has(c));
+}
+
 export interface ImportResult {
   status: 'imported' | 'skipped';
   /** Why it was skipped. */
@@ -60,15 +80,23 @@ export async function importFromToolbox(sourceUrl: string, targetUrl: string, pr
           rows[to] = 0;
           continue;
         }
-        // Table names come from the fixed list above, never from a request.
-        await source.query(`DECLARE c NO SCROLL CURSOR FOR SELECT row_to_json(t) AS r FROM ${from} t`);
+        // Only the columns both sides have: a column the source's (older) table lacks keeps its
+        // default here instead of NULL (scan_cache.updated_at, 7 Dec 2026). Names come from the
+        // catalogs and the fixed list above, never from a request, and are quoted.
+        const columns = await sharedColumns(source, target, from, to);
+        const list = columns.map((c) => `"${c.replace(/"/g, '""')}"`).join(', ');
+        await source.query(`DECLARE c NO SCROLL CURSOR FOR SELECT row_to_json(t) AS r FROM (SELECT ${list} FROM ${from}) t`);
         let n = 0;
-        for (;;) {
-          const batch = await source.query<{ r: unknown }>(`FETCH ${BATCH} FROM c`);
-          if (!batch.rows.length) break;
-          await target.query(`INSERT INTO ${to} SELECT * FROM json_populate_recordset(NULL::${to}, $1::json) ON CONFLICT DO NOTHING`, [JSON.stringify(batch.rows.map((x) => x.r))]);
-          n += batch.rows.length;
-          if (Math.floor(n / 200_000) > Math.floor((n - batch.rows.length) / 200_000)) progress(`${to}: ${n.toLocaleString('de-CH')} rows so far.`);
+        try {
+          for (;;) {
+            const batch = await source.query<{ r: unknown }>(`FETCH ${BATCH} FROM c`);
+            if (!batch.rows.length) break;
+            await target.query(`INSERT INTO ${to} (${list}) SELECT ${list} FROM json_populate_recordset(NULL::${to}, $1::json) ON CONFLICT DO NOTHING`, [JSON.stringify(batch.rows.map((x) => x.r))]);
+            n += batch.rows.length;
+            if (Math.floor(n / 200_000) > Math.floor((n - batch.rows.length) / 200_000)) progress(`${to}: ${n.toLocaleString('de-CH')} rows so far.`);
+          }
+        } catch (error) {
+          throw new ImportError(to, error);
         }
         await source.query('CLOSE c');
         rows[to] = n;

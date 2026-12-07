@@ -50,6 +50,8 @@ describe.skipIf(!base)('import from the Agent Toolbox', () => {
     await c.query(`CREATE TABLE toolbox_access (entry TEXT PRIMARY KEY, added_by TEXT, added_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
     await c.query(`INSERT INTO toolbox_access (entry, added_by) VALUES ('@supertext.ch', 'Sue Super')`);
     await c.query(`INSERT INTO scan_cache (key, value) VALUES ('settings:countries', '{"countries":["ch","de"],"perCountry":50000}')`);
+    // An older table in the Toolbox: no updated_at, which is NOT NULL with a default here.
+    await c.query('ALTER TABLE scan_cache DROP COLUMN updated_at');
     await c.end();
 
     // This service's database: its tables, empty.
@@ -96,7 +98,7 @@ describe.skipIf(!base)('import from the Agent Toolbox', () => {
     await c.connect();
     await c.query("INSERT INTO scan_hosts (domain, sub) VALUES ('kunde.ch', 'shop')");
     await c.end();
-    await expect(importFromToolbox(sourceUrl, targetUrl)).rejects.toThrow();
+    await expect(importFromToolbox(sourceUrl, targetUrl)).rejects.toThrow('scan_hosts: Postgres 23502 (column must_have)');
     expect(await count(targetUrl, 'scan_domains')).toBe(0);
   });
 });
