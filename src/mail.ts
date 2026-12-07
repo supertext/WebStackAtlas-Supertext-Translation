@@ -11,7 +11,7 @@ export interface Mailer {
   send(mail: { subject: string; text: string; replyTo?: string }): Promise<boolean>;
 }
 
-/** "System Scan <scan@webstackatlas.com>" or "scan@webstackatlas.com" → SendGrid's {email, name}. */
+/** "Web Stack Atlas <scan@webstackatlas.com>" or "scan@webstackatlas.com" → SendGrid's {email, name}. */
 export function address(value: string): { email: string; name?: string } {
   const m = /^\s*(.*?)\s*<([^<>\s]+@[^<>\s]+)>\s*$/.exec(value);
   return m ? { email: m[2], ...(m[1] ? { name: m[1].replace(/^"|"$/g, '') } : {}) } : { email: value.trim() };

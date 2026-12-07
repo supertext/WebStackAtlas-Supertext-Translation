@@ -1,4 +1,4 @@
-# Supertext Website System Scan
+# Web Stack Atlas
 
 An internal Supertext service that finds websites running a system Supertext integrates with (CMS, shop, PIM, help desk, marketing and more), in Switzerland, Liechtenstein and 30 other European countries. For each site it shows what it runs and how it was recognised, its languages, the company behind it (Swiss commercial register), the web agency that built it and a lead score. Reports compare systems and languages across countries.
 

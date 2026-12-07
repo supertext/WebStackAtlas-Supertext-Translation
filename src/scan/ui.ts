@@ -12,7 +12,7 @@ const FONTS: Record<string, Buffer> = {
 };
 
 /**
- * The System Scan page: three static files under /ui/system-scan. No data and no secrets in
+ * Web Stack Atlas page: three static files under /ui/system-scan. No data and no secrets in
  * them; the person signs in with Supertext (/auth) and the page calls /ui/system-scan/api with
  * the session cookie and the X-System-Scan-UI header. Strict CSP: only same-origin
  * script, style and fetch; values from scanned websites are set with textContent.
@@ -26,7 +26,7 @@ const HTML = `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="same-origin">
-<title>System Scan</title>
+<title>Web Stack Atlas</title>
 <link rel="preload" href="/ui/system-scan/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/ui/system-scan/fonts/lexend-exa.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/ui/system-scan/app.css">
@@ -39,10 +39,10 @@ const HTML = `<!doctype html>
     <a class="wordmark" href="/ui/system-scan"><img src="/ui/system-scan/logo.svg" alt="Supertext" width="122" height="22"></a>
     <span class="divider" aria-hidden="true"></span>
     <div class="title">
-      <h1 id="page-h">System Scan</h1>
+      <h1 id="page-h">Web Stack Atlas</h1>
       <p class="lede"><svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><rect width="14" height="14" rx="2" fill="#DA291C"/><path d="M5.6 2.8h2.8v2.8h2.8v2.8H8.4v2.8H5.6V8.4H2.8V5.6h2.8z" fill="#fff"/></svg>Websites in Switzerland and Europe running a tool Supertext integrates with.</p>
     </div>
-    <nav id="tabs" class="tabs" aria-label="System Scan" hidden>
+    <nav id="tabs" class="tabs" aria-label="Web Stack Atlas" hidden>
       <a class="tab" href="#scans" data-view="scans">Scans</a>
       <a class="tab" href="#domains" data-view="domains">Domains</a>
       <a class="tab" href="#agencies" data-view="agencies">Agencies</a>
@@ -55,7 +55,7 @@ const HTML = `<!doctype html>
       <details class="usermenu" id="usermenu" hidden>
         <summary class="avatar" id="avatar" aria-label="Account"></summary><span id="avatar-dot" class="avatar-dot" aria-hidden="true" hidden></span>
         <div class="usermenu-pop">
-          <nav class="menu-nav" aria-label="System Scan (menu)">
+          <nav class="menu-nav" aria-label="Web Stack Atlas (menu)">
             <a href="#scans" data-view="scans">Scans</a>
             <a href="#domains" data-view="domains">Domains</a>
             <a href="#agencies" data-view="agencies">Agencies</a>
@@ -73,12 +73,12 @@ const HTML = `<!doctype html>
   </div>
 </header>
 
-<div id="offline" class="offline" role="status" hidden><div class="offline-in"><strong>The System Scan isn’t answering.</strong> <span id="offline-text"></span></div></div>
+<div id="offline" class="offline" role="status" hidden><div class="offline-in"><strong>Web Stack Atlas isn’t answering.</strong> <span id="offline-text"></span></div></div>
 
 <section id="signin" class="gate" hidden>
   <div class="signin card">
     <h2>Sign in</h2>
-    <p>Sign in with your Supertext account. Only Supertext staff can use the System Scan.</p>
+    <p>Sign in with your Supertext account. Only Supertext staff can use Web Stack Atlas.</p>
     <a id="signin-link" class="btn btn-primary" href="/auth/login?next=/ui/system-scan">Sign in with Supertext</a>
     <p id="signin-error" class="error" role="alert"></p>
   </div>
@@ -1223,7 +1223,7 @@ table.domains.loading tbody { opacity: .45; }
 }
 @media (max-width: 640px) {
   /* Header: wordmark and sign-out in one row, the tabs below. */
-  /* One row: logo, "System Scan", the menu button. The tabs move into the menu. */
+  /* One row: logo, "Web Stack Atlas", the menu button. The tabs move into the menu. */
   .top-in { flex-wrap: nowrap; align-items: center; gap: 12px; }
   .wordmark { flex: 0 0 auto; order: 0; }
   .wordmark img { width: 100px; height: 18px; }
@@ -1546,7 +1546,7 @@ const JS = `'use strict';
       throw new Error('unauthorized');
     }
     if (!res.ok) {
-      let message = 'The System Scan answered ' + res.status + '.';
+      let message = 'Web Stack Atlas answered ' + res.status + '.';
       try { message = (await res.json()).error.message || message; } catch {}
       throw new Error(message);
     }

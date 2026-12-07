@@ -1,4 +1,4 @@
-# User guide: Supertext Website System Scan
+# User guide: Web Stack Atlas
 
 Finds websites that run a system Supertext integrates with (CMS, shop, PIM and more), who builds them, and how good a lead each one is, for sales and partner work. Open **https://www.webstackatlas.com** and *Sign in with Supertext* with your Supertext account (staff with the `Administrator` role, as for Plugin Health, or someone on the *Access* list). There is no token, CLI or MCP: everything happens on the page, and the CSV downloads take the results elsewhere.
 
@@ -91,7 +91,7 @@ Use the results for research and personalised contact, not for bulk cold email (
 | `admin_only` | The *Access* list: only SuperAdmins see and change it. |
 | `superadmin_only` | The page API: starting or managing runs and changing lists needs the `SuperAdmin` role (sign out and in again after getting it). |
 | `bad_entry` | Not an address or a domain starting with `@`. |
-| `signed_out`, `forbidden` | The session has ended (sign in again), or the request didn't come from the System Scan's own page. |
+| `signed_out`, `forbidden` | The session has ended (sign in again), or the request didn't come from Web Stack Atlas's own page. |
 
 ## Activity
 

@@ -30,10 +30,10 @@ async function main() {
       fetch: (req) => {
         if (ready) return ready.fetch(req);
         if (new URL(req.url).pathname === '/health') return Response.json({ status: 'starting', version: VERSION });
-        return Response.json({ error: { code: 'starting', message: 'The System Scan is starting. Try again in a minute.' } }, { status: 503, headers: { 'Retry-After': '30' } });
+        return Response.json({ error: { code: 'starting', message: 'Web Stack Atlas is starting. Try again in a minute.' } }, { status: 503, headers: { 'Retry-After': '30' } });
       },
     },
-    (info) => console.log(`System Scan: listening on port ${info.port}.`),
+    (info) => console.log(`Web Stack Atlas: listening on port ${info.port}.`),
   );
 
   if (config.databaseUrl) {
@@ -44,7 +44,7 @@ async function main() {
     await requests.usePostgres(config.databaseUrl);
     disk = new PostgresDiskMeter(config.databaseUrl, config.dbVolumeMb);
   } else {
-    console.warn('System Scan: DATABASE_URL is not set; lists, runs and results are kept in memory only and lost on restart.');
+    console.warn('Web Stack Atlas: DATABASE_URL is not set; lists, runs and results are kept in memory only and lost on restart.');
   }
 
   ready = createApp({ config, log: (l) => console.log(l), startScan: true, activity, access, requests, disk });
@@ -79,7 +79,7 @@ async function importOnce(databaseUrl: string, sourceUrl: string, activity: Acti
 
 // Last line of defence: an error nobody awaited is logged, not a reason to take the service down.
 process.on('unhandledRejection', (reason) => {
-  console.error(`System Scan: unhandled rejection (${reason instanceof Error ? reason.name : typeof reason}).`);
+  console.error(`Web Stack Atlas: unhandled rejection (${reason instanceof Error ? reason.name : typeof reason}).`);
 });
 
 main().catch((error: unknown) => {

@@ -1,6 +1,6 @@
 # Working on this repository
 
-**Supertext Website System Scan**: an internal service on Railway with one browser page. It finds websites (Switzerland, Liechtenstein and 30 other European countries) that run a system Supertext integrates with, reads the company and the web agency behind them and scores them as leads. Staff sign in with their Supertext account; there is no token API, CLI or MCP. Split off from the Agent Toolbox's *stack scan* on 26 November 2026. Internal, English only. Repo `supertext/Website-System-Scan`.
+**Web Stack Atlas**: an internal service on Railway with a staff page and a public page (the repo, service, paths, cookies and headers keep the technical name *system-scan*). It finds websites (Switzerland, Liechtenstein and 30 other European countries) that run a system Supertext integrates with, reads the company and the web agency behind them and scores them as leads. Staff sign in with their Supertext account; there is no token API, CLI or MCP. Split off from the Agent Toolbox's *stack scan* on 26 November 2026. Internal, English only. Repo `supertext/Website-System-Scan`.
 
 ## Stack and commands
 

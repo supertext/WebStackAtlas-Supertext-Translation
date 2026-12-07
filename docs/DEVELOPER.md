@@ -1,4 +1,4 @@
-# Developer guide: Supertext Website System Scan
+# Developer guide: Web Stack Atlas
 
 ## What it is
 

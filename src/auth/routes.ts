@@ -32,7 +32,7 @@ import {
 export const UI_HEADER = 'x-system-scan-ui';
 
 const MESSAGES: Record<string, string> = {
-  denied: 'Your Supertext account isn’t allowed to use the System Scan. Ask an administrator for access.',
+  denied: 'Your Supertext account isn’t allowed to use Web Stack Atlas. Ask an administrator for access.',
   failed: 'Signing in with Supertext didn’t work. Try again.',
   expired: 'The sign-in took too long or was started in another browser. Try again.',
   unavailable: 'Supertext’s login service can’t be reached right now. Try again in a moment.',
@@ -132,7 +132,7 @@ export function authRoutes(options: AuthOptions): { routes: Hono; requireUiSessi
   routes.post('/logout', async (c) => {
     // A form on our own page: the browser sends Origin. Anything else is refused (no cross-site sign-out).
     const origin = c.req.header('origin');
-    if (origin && origin !== new URL(base).origin) throw new ToolError(403, 'forbidden', 'Sign out from the System Scan page.');
+    if (origin && origin !== new URL(base).origin) throw new ToolError(403, 'forbidden', 'Sign out from the Web Stack Atlas page.');
     const idToken = getCookie(c, ID_TOKEN_COOKIE);
     const signedIn = user(c);
     deleteCookie(c, SESSION_COOKIE, { path: '/', secure });
@@ -155,7 +155,7 @@ export function authRoutes(options: AuthOptions): { routes: Hono; requireUiSessi
     c.header('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'");
     return c.html(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Signed out</title>
 <body style="font:15px/1.5 'Helvetica Neue',Helvetica,Arial,sans-serif;max-width:420px;margin:72px auto;padding:0 16px;color:#1B2026;background:#F4F5F3">
-<h1 style="font-size:24px">You’re signed out of the System Scan.</h1>
+<h1 style="font-size:24px">You’re signed out of Web Stack Atlas.</h1>
 <p><a href="${options.defaultNext}" style="color:#1B2026">Sign in again</a></p></body></html>`);
   });
 
@@ -164,7 +164,7 @@ export function authRoutes(options: AuthOptions): { routes: Hono; requireUiSessi
     if (!oidc) throw new ToolError(404, 'not_found', 'Supertext sign-in isn’t set up.');
     const origin = c.req.header('origin');
     if (c.req.header(UI_HEADER) !== '1' || (origin && origin !== new URL(base).origin)) {
-      throw new ToolError(403, 'forbidden', 'Only the System Scan’s own page can use this.');
+      throw new ToolError(403, 'forbidden', 'Only the Web Stack Atlas page can use this.');
     }
     const u = user(c);
     if (!u) throw new ToolError(401, 'signed_out', 'Sign in with your Supertext account.');

@@ -20,7 +20,7 @@ import { publicRoutes } from './public.js';
 import { uiRoutes } from './ui.js';
 
 /**
- * System Scan: finds websites that run a tool Supertext integrates with (CMS, shop,
+ * Web Stack Atlas: finds websites that run a tool Supertext integrates with (CMS, shop,
  * PIM, Mailchimp, HubSpot), from DNS, the homepage and a few subdomains, and adds company
  * data from Zefix. Batches (top or random N of a list) and runs over everything are background jobs
  * that survive a redeploy. Routes: docs/DEVELOPER.md → API; page at /ui/system-scan.

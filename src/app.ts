@@ -74,7 +74,7 @@ export function createApp(options: AppOptions) {
     if (c.req.method !== 'GET' && c.req.method !== 'HEAD') {
       // Only the public page itself: its header and the service's own origin (no forms from other sites).
       if (c.req.header('x-system-scan-public') !== '1' || c.req.header('origin') !== origin) {
-        throw new ToolError(403, 'forbidden', 'Only the System Scan’s own page can send this.');
+        throw new ToolError(403, 'forbidden', 'Only the Web Stack Atlas page can send this.');
       }
     }
     c.header('Cache-Control', 'no-store');
@@ -202,7 +202,7 @@ export function createApp(options: AppOptions) {
     if (error instanceof ToolError) return c.json(error.toJSON(), error.status);
     // The message may come from a library; log the type only, never the details of a request.
     console.error(`Unexpected error (${error.name}) on ${c.req.method} ${new URL(c.req.url).pathname}`);
-    return c.json(new ToolError(500, 'internal_error', 'Something went wrong in the System Scan.').toJSON(), 500);
+    return c.json(new ToolError(500, 'internal_error', 'Something went wrong in Web Stack Atlas.').toJSON(), 500);
   });
   return app;
 }

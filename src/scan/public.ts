@@ -204,10 +204,10 @@ export function publicRoutes(deps: PublicDeps): Hono {
     let mailed = false;
     if (mailer) {
       mailed = await mailer.send({
-        subject: `System Scan: access request from ${saved.name}${saved.company ? ` (${saved.company})` : ''}`,
+        subject: `Web Stack Atlas: access request from ${saved.name}${saved.company ? ` (${saved.company})` : ''}`,
         replyTo: saved.email,
         text: [
-          `${saved.name} asks for access to the System Scan.`,
+          `${saved.name} asks for access to Web Stack Atlas.`,
           '',
           `E-mail: ${saved.email}`,
           `Company: ${saved.company || '–'}`,

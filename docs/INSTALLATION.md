@@ -1,4 +1,4 @@
-# Installation: Supertext Website System Scan
+# Installation: Web Stack Atlas
 
 For Remy: hosting on Railway, settings, the sign-in client, and moving the data over from the Agent Toolbox.
 
@@ -78,7 +78,7 @@ Check: `<PUBLIC_URL>/health` answers `{"status":"ok","version":"…"}`.
 
 Staff open the page with their Supertext account, the same login as Supertext Plugin Health and with the same Person Service client. Only the role `Administrator`, an address in `OIDC_ALLOWED_EMAILS`, or an address or domain on the page's *Access* tab gets in. A session lasts 12 hours; *Sign out* ends it here and at the Person Service.
 
-1. **Allow the System Scan in Plugin Health's client** (repository `Supertext.Person`, Azure DevOps): in `Supertext.Person.Web/charts/appsettings/appsettings.Starprod.k8s.sn.json`, in the `IdentityServer.Clients` entry with `"ClientId": "Supertext.PluginHealth.Admin.UI"`, add the service's two addresses and keep the others:
+1. **Allow Web Stack Atlas in Plugin Health's client** (repository `Supertext.Person`, Azure DevOps): in `Supertext.Person.Web/charts/appsettings/appsettings.Starprod.k8s.sn.json`, in the `IdentityServer.Clients` entry with `"ClientId": "Supertext.PluginHealth.Admin.UI"`, add the service's two addresses and keep the others:
 
    ```json
    "RedirectUris": [
@@ -126,12 +126,12 @@ The copy needs about as much free space on the Postgres volume as the scan takes
 | --- | --- |
 | The service doesn't start: *Supertext sign-in is not set up* or *SESSION_SECRET must be at least 32 characters* | Set `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `SESSION_SECRET` (step 1); the start-up error names the setting that's wrong |
 | The Person Service shows *invalid redirect_uri* or *unauthorized client* | The service's `/auth/callback` address isn't in the client's `RedirectUris` (step 3.1), or `PUBLIC_URL` differs from the registered address |
-| *Your Supertext account isn't allowed to use the System Scan* | No `Administrator` role, and the address isn't in `OIDC_ALLOWED_EMAILS` or on the *Access* tab. The log says `Sign-in refused: not allowed by the staff rule` |
+| *Your Supertext account isn't allowed to use Web Stack Atlas* | No `Administrator` role, and the address isn't in `OIDC_ALLOWED_EMAILS` or on the *Access* tab. The log says `Sign-in refused: not allowed by the staff rule` |
 | No *New scan* and no *Access* tab after signing in, or `superadmin_only` | The account doesn't have the `SuperAdmin` role in its sign-in. Give it the role in the Person Service, then sign out and in again |
 | *Signing in with Supertext didn't work* | The log line `Sign-in failed: …` gives the reason without names or tokens, e.g. `id_token audience mismatch` (wrong client id) |
 | After *Sign out* the Person Service shows its own *logged out* page | `PostLogoutRedirectUris` doesn't contain `<address>/auth/signed-out` |
 | A download stops with *The database disk is … % full*, or an upload with `disk_full` | The Postgres volume is close to full (85 % of `DB_VOLUME_MB`). Make the volume larger (Railway → Postgres → volume → Settings), set `DB_VOLUME_MB` to the new size and start the download again |
 | Postgres crash-loops with `No space left on device` (all demos down) | The volume is full. Grow it in Railway as above; if Postgres then has no running deployment, redeploy its last deployment |
-| The page shows *The System Scan isn't answering* | The service is down or restarting. Railway → Website-System-Scan → Deployments and logs; the *Activity* tab says what happened last |
+| The page shows *Web Stack Atlas isn't answering* | The service is down or restarting. Railway → Website-System-Scan → Deployments and logs; the *Activity* tab says what happened last |
 | No e-mail for access requests | The *Access* tab says whether e-mail is set up. *Activity* says *the e-mail could not be sent*: check the SendGrid key and that `MAIL_FROM` is a verified sender (step 2, *E-mail*) |
 | The Activity log says *skipped <domain>, reading the page took longer than 3 s* | That site's page made the detection slow; the domain counts as an error and the run goes on. If it happens often, report the domain |

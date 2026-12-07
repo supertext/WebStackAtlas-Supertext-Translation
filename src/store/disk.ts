@@ -1,7 +1,7 @@
 import pg from 'pg';
 
 /**
- * How full the Postgres volume is. The System Scan shares its Postgres server (and so its volume)
+ * How full the Postgres volume is. Web Stack Atlas shares its Postgres server (and so its volume)
  * with the CMS demos: when the volume is full, Postgres stops and takes all of them down. So big
  * imports check this first and stop when it gets close (see scan/sources.ts).
  *

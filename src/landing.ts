@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { CSP } from './scan/ui.js';
 
 /**
- * The public page at /: what the System Scan does, Europe's website systems on a tile map (from
+ * The public page at /: what Web Stack Atlas does, Europe's website systems on a tile map (from
  * /public/api/stats), checking one website (/public/api/scan) and asking for access
  * (/public/api/access-request). Three static files, the same strict CSP as the staff page: no
  * inline script or style, values from the API set with textContent only. Fonts, logo and icon
@@ -15,7 +15,7 @@ const HTML = String.raw`<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Web Stack Atlas · Which systems run Europe’s websites</title>
-<meta name="description" content="Supertext’s System Scan: which CMS, shops and site builders run the best-ranked websites of 32 European countries, and which systems a given website uses.">
+<meta name="description" content="Web Stack Atlas by Supertext: which CMS, shops and site builders run the best-ranked websites of 32 European countries, and which systems a given website uses.">
 <link rel="preload" href="/ui/system-scan/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/ui/system-scan/fonts/lexend-exa.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/landing.css">
@@ -75,7 +75,7 @@ const HTML = String.raw`<!doctype html>
 </section>
 
 <section class="band" id="what" aria-labelledby="what-h">
-  <h2 id="what-h">What the System Scan does</h2>
+  <h2 id="what-h">What Web Stack Atlas does</h2>
   <dl class="features">
     <div><dt>Recognises 90 systems</dt><dd>CMS from WordPress to TYPO3 and AEM, shops, PIM, help desks, newsletter tools, translation plugins and site generators such as Hugo and Next.js, each with the evidence that gave it away.</dd></div>
     <div><dt>Counts languages</dt><dd>Reads the language versions a site links to, so you see who already publishes in two, three or more languages, and in which.</dd></div>
@@ -90,7 +90,7 @@ const HTML = String.raw`<!doctype html>
   <div class="cols">
     <div>
       <h2 id="access-h">Request access</h2>
-      <p>The full System Scan, with sites, companies, agencies and lead scores, is for Supertext staff and partners. Tell us who you are and what you’d use it for; we’ll get back to you by e-mail.</p>
+      <p>The full Web Stack Atlas, with sites, companies, agencies and lead scores, is for Supertext staff and partners. Tell us who you are and what you’d use it for; we’ll get back to you by e-mail.</p>
       <p class="small">Supertext staff with a Supertext account can <a href="/auth/login?next=/ui/system-scan">sign in</a> right away.</p>
     </div>
     <form id="ask-form" class="ask" novalidate>
@@ -111,7 +111,7 @@ const HTML = String.raw`<!doctype html>
 </main>
 
 <footer class="foot">
-  <p>Web Stack Atlas is Supertext’s System Scan. Domains from <a href="https://tranco-list.eu/">Tranco</a> and <a href="https://commoncrawl.org/">Common Crawl</a>; Swiss companies from <a href="https://www.zefix.ch/">Zefix</a>.</p>
+  <p>A Supertext service. Domains from <a href="https://tranco-list.eu/">Tranco</a> and <a href="https://commoncrawl.org/">Common Crawl</a>; Swiss companies from <a href="https://www.zefix.ch/">Zefix</a>.</p>
   <p><a href="https://www.supertext.com/">supertext.com</a> · <a href="/auth/login?next=/ui/system-scan">Sign in</a></p>
 </footer>
 </body>

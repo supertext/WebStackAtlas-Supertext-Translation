@@ -90,7 +90,7 @@ export interface MailSettings {
   /** https://api.sendgrid.com (MAIL_SENDGRID_API_BASE, e.g. https://api.eu.sendgrid.com; the test stand-in in tests). */
   apiBase: string;
   apiKey: string;
-  /** Sender verified at SendGrid, e.g. "System Scan <scan@webstackatlas.com>". */
+  /** Sender verified at SendGrid, e.g. "Web Stack Atlas <scan@webstackatlas.com>". */
   from: string;
   /** Who gets the access requests. */
   to: string;

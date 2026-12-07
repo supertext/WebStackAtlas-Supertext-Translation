@@ -6,7 +6,7 @@ import { compareRows, orderBy, SORTS, type Sort } from './sort.js';
 import type { Row } from './detect.js';
 
 /**
- * Domain lists, jobs and results of the System Scan. Postgres when DATABASE_URL is
+ * Domain lists, jobs and results of Web Stack Atlas. Postgres when DATABASE_URL is
  * set (jobs survive a redeploy and resume), memory otherwise (tests, local runs).
  * These are not credentials, so they live in their own tables, not in tool_credentials.
  */
