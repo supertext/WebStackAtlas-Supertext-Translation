@@ -28,7 +28,7 @@ mail_key="SG.smoke-$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 session_secret="smoke-session-secret-$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 PORT=$port PUBLIC_URL="http://127.0.0.1:$port" \
   SCAN_BASE_URL_FOR_TESTS="http://127.0.0.1:$scan_port" SCAN_DNS=doh \
-  OIDC_ISSUER="http://127.0.0.1:$oidc_port/person" OIDC_CLIENT_ID=Supertext.PluginHealth.Admin.UI \
+  OIDC_ISSUER="http://127.0.0.1:$oidc_port/person" OIDC_CLIENT_ID=Supertext.WebstackAtlas.UI \
   SESSION_SECRET="$session_secret" \
   MAIL_SENDGRID_API_KEY="$mail_key" MAIL_FROM="Web Stack Atlas <scan@webstackatlas.example>" ACCESS_REQUEST_MAIL_TO=remy@supertext.example \
   DATABASE_URL="${DATABASE_URL:-}" node dist/server.js >"$work/app.log" 2>&1 &

@@ -13,13 +13,13 @@ const PUBLIC = 'https://scan.example';
 const SECRET = 'x'.repeat(40);
 
 describe('sign-in settings', () => {
-  const base = { OIDC_ISSUER: 'https://www.supertext.com/person', OIDC_CLIENT_ID: 'Supertext.PluginHealth.Admin.UI', SESSION_SECRET: SECRET };
+  const base = { OIDC_ISSUER: 'https://www.supertext.com/person', OIDC_CLIENT_ID: 'Supertext.WebstackAtlas.UI', SESSION_SECRET: SECRET };
   it('is off without issuer and client id', () => {
     expect(loadConfig({}).oidc).toBeNull();
   });
   it('reads the settings with Plugin Health’s defaults', () => {
     const c = loadConfig({ ...base, OIDC_ALLOWED_EMAILS: 'Ada@Supertext.com, @supertext.ch' });
-    expect(c.oidc).toMatchObject({ clientId: 'Supertext.PluginHealth.Admin.UI', scopes: 'openid profile email custom.profile', allowedRoles: ['administrator'], allowedEmails: ['ada@supertext.com', '@supertext.ch'], clientSecret: null });
+    expect(c.oidc).toMatchObject({ clientId: 'Supertext.WebstackAtlas.UI', scopes: 'openid profile email custom.profile', allowedRoles: ['administrator'], allowedEmails: ['ada@supertext.com', '@supertext.ch'], clientSecret: null });
   });
   it.each([
     [{ OIDC_ISSUER: 'https://x' }, /both/],
@@ -95,7 +95,7 @@ async function rig(auto: 'ada' | 'max' = 'ada', env: Record<string, string> = {}
   const config = loadConfig({
     PUBLIC_URL: PUBLIC,
     OIDC_ISSUER: idp.issuer,
-    OIDC_CLIENT_ID: 'Supertext.PluginHealth.Admin.UI',
+    OIDC_CLIENT_ID: 'Supertext.WebstackAtlas.UI',
     SESSION_SECRET: SECRET,
     ...env,
   });
@@ -146,7 +146,7 @@ describe('Supertext sign-in', () => {
     const start = await r.request('/auth/login?next=/ui/web-stack-atlas');
     const authorize = new URL(start.headers.get('location') ?? '');
     expect(authorize.origin + authorize.pathname).toBe(`${r.idp.issuer}/connect/authorize`);
-    expect(authorize.searchParams.get('client_id')).toBe('Supertext.PluginHealth.Admin.UI');
+    expect(authorize.searchParams.get('client_id')).toBe('Supertext.WebstackAtlas.UI');
     expect(authorize.searchParams.get('redirect_uri')).toBe(`${PUBLIC}/auth/callback`);
     expect(authorize.searchParams.get('code_challenge_method')).toBe('S256');
     expect(authorize.searchParams.get('scope')).toBe('openid profile email custom.profile');
@@ -290,7 +290,7 @@ describe('Supertext sign-in', () => {
     const end = new URL(out.headers.get('location') ?? '');
     expect(end.origin + end.pathname).toBe(`${r.idp.issuer}/connect/endsession`);
     expect(end.searchParams.get('post_logout_redirect_uri')).toBe(`${PUBLIC}/auth/signed-out`);
-    expect(end.searchParams.get('client_id')).toBe('Supertext.PluginHealth.Admin.UI');
+    expect(end.searchParams.get('client_id')).toBe('Supertext.WebstackAtlas.UI');
     expect(end.searchParams.get('id_token_hint')).toBeTruthy();
     expect(r.jar.has('web_stack_atlas_session')).toBe(false);
     expect((await r.request('/ui/web-stack-atlas/api/settings', { headers: ui })).status).toBe(401);

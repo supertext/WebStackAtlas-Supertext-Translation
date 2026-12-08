@@ -14,7 +14,7 @@ export const SESSION_SECRET = 'test-session-secret-0123456789abcdefghijklmnop';
 export function testConfig(env: Record<string, string> = {}): Config {
   return loadConfig({
     OIDC_ISSUER: 'http://127.0.0.1:9/person',
-    OIDC_CLIENT_ID: 'Supertext.PluginHealth.Admin.UI',
+    OIDC_CLIENT_ID: 'Supertext.WebstackAtlas.UI',
     SESSION_SECRET,
     ...env,
   });

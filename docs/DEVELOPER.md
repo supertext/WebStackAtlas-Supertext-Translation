@@ -154,7 +154,7 @@ A domain is a result when it has a tool that isn't *context* (`microsoft-365`, `
 
 ## Supertext sign-in
 
-The same as Supertext Plugin Health (repo `Commando-Center-Supertext-Translation`, `src/lib/oidc.ts`, `auth.ts`), ported to Hono, with the same Person Service client `Supertext.PluginHealth.Admin.UI`:
+The same as Supertext Plugin Health (repo `Commando-Center-Supertext-Translation`, `src/lib/oidc.ts`, `auth.ts`), ported to Hono, with its own Person Service client `Supertext.WebstackAtlas.UI` (configured like Plugin Health's):
 
 1. `GET /auth/login?next=/ui/web-stack-atlas`: new state, nonce and PKCE verifier, sealed into the cookie `web_stack_atlas_oidc` (10 minutes, path `/auth`); 303 to the issuer's `authorization_endpoint` with `response_type=code`, `code_challenge_method=S256`, `redirect_uri=<PUBLIC_URL>/auth/callback`, scopes `openid profile email custom.profile`. `next` must match `^/ui/<name>(/…)?$`, else `/ui/web-stack-atlas` (no open redirect).
 2. `GET /auth/callback`: rate limited (30 per 15 minutes per IP, in memory); the flow cookie is required and its state must match; code exchanged with the verifier at the `token_endpoint`; the ID token is checked against the JWKS (RS256/384/512 or ES256/384, `iss`, `aud` or `azp`, `exp`/`iat` with 2 minutes of skew, `nonce`, `sub`); userinfo claims are merged (roles from both); then the staff rule: `admin` with a role from `OIDC_ALLOWED_ROLES` (default `Administrator`) or a verified address or @domain from `OIDC_ALLOWED_EMAILS`; `listed` with a verified address or @domain on the Access list; else refused. Session cookie `web_stack_atlas_session` (HttpOnly, Secure with an https `PUBLIC_URL`, SameSite=Lax, path `/`, 12 hours): `v2.<base64url JSON>.<HMAC-SHA256>` with `sub`, `name`, `email`, `access`, `exp`, and `superAdmin: true` with a role from `OIDC_SUPERADMIN_ROLES` (default `SuperAdmin`). A `listed` session is checked against the list at every request, so removing the entry ends it. The ID token goes into `web_stack_atlas_idt` (path `/auth`) only as `id_token_hint` for signing out. Failures redirect to `/ui/web-stack-atlas?signin=denied|failed|expired|unavailable|busy`; the page shows the message.
@@ -179,7 +179,7 @@ npm run standin          # prints the scan stand-in's address and the Person Ser
 npm run build
 PORT=8080 PUBLIC_URL=http://127.0.0.1:8080 \
 SCAN_BASE_URL_FOR_TESTS=http://127.0.0.1:<scan port> SCAN_DNS=doh \
-OIDC_ISSUER=http://127.0.0.1:<oidc port>/person OIDC_CLIENT_ID=Supertext.PluginHealth.Admin.UI \
+OIDC_ISSUER=http://127.0.0.1:<oidc port>/person OIDC_CLIENT_ID=Supertext.WebstackAtlas.UI \
 SESSION_SECRET=$(openssl rand -base64 48) node dist/server.js
 ```
 

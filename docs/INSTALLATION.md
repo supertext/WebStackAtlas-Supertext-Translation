@@ -6,7 +6,7 @@ For Remy: hosting on Railway, settings, the sign-in client, and moving the data 
 
 - One Railway service, **Web-Stack-Atlas**, in the project *supertext-cms-demos*, built from this repository's `Dockerfile`. Every push to `main` deploys.
 - Its own database **`supertext_web_stack_atlas`** on the shared Postgres (created on first start).
-- Staff sign in with their Supertext account (Person Service, the same client as Supertext Plugin Health). There is no token: nothing to hand out.
+- Staff sign in with their Supertext account (Person Service, client `Supertext.WebstackAtlas.UI`). There is no token: nothing to hand out.
 - `/` is a public page: Europe-wide statistics (counts only, no domains), a check of one website, and a form to request access. Requests show up on the *Access* tab and, with SendGrid set up (step 2, *E-mail*), are mailed to you.
 - Outbound only: DNS lookups and web requests to the scanned sites, Tranco, Common Crawl, Zefix, crt.sh, integrations.supertext.com and, when set up, SendGrid.
 
@@ -40,7 +40,7 @@ Service **Web-Stack-Atlas** in *supertext-cms-demos*:
 | `DATABASE_URL` | yes | `postgresql://${{Postgres.PGUSER}}:${{Postgres.PGPASSWORD}}@${{Postgres.RAILWAY_PRIVATE_DOMAIN}}:5432/supertext_web_stack_atlas` (the shared Postgres, own database, created on first start; was `supertext_system_scan`, which the service renames once when it finds it). Without it everything is in memory and lost on restart |
 | `PUBLIC_URL` | yes | The service's address with `https://`, without trailing slash, e.g. `https://www.webstackatlas.com`. The Person Service sends people back to `<PUBLIC_URL>/auth/callback` |
 | `OIDC_ISSUER` | yes | The Person Service: `https://www.supertext.com/person`. https only |
-| `OIDC_CLIENT_ID` | yes | `Supertext.PluginHealth.Admin.UI`, the client Supertext Plugin Health uses (see *3. Sign-in*) |
+| `OIDC_CLIENT_ID` | yes | `Supertext.WebstackAtlas.UI`, Web Stack Atlas's own client (see *3. Sign-in*) |
 | `SESSION_SECRET` | yes | From step 1 (at least 32 characters); signs the session cookies |
 | `DB_VOLUME_MB` | no | Size of the Postgres volume in MB (Railway → Postgres → the volume → Settings), default `5000`; the volume is 20 GB, so set `20000`. Downloads and uploads stop at 85 % of it, so the shared database never fills up; `0` turns the check off. Change it when you resize the volume |
 | `PORT` | no | `8080` (default; the domain routes to it) |
@@ -48,7 +48,7 @@ Service **Web-Stack-Atlas** in *supertext-cms-demos*:
 | `OIDC_ALLOWED_EMAILS` | no | More people by address or domain (`ada@supertext.com, @supertext.com`). The *Access* tab does the same without a redeploy |
 | `OIDC_SUPERADMIN_ROLES` | no | Roles that may also change things (start and manage runs, update and upload lists, the *Access* list), default `SuperAdmin` |
 | `OIDC_SCOPES` | no | Default `openid profile email custom.profile` (`custom.profile` carries the role) |
-| `OIDC_CLIENT_SECRET` | no | Only if the client has a secret; Plugin Health's client is PKCE without one |
+| `OIDC_CLIENT_SECRET` | no | Only if the client has a secret; `Supertext.WebstackAtlas.UI` is PKCE without one |
 | `SCAN_CONCURRENCY` | no | Domains scanned at the same time, default `40` (1–400). Each domain is ~25 DNS lookups and a few web requests; raise it if Railway's metrics show room |
 | `SCAN_PAUSE_MS` | no | Pause of each of those after a domain, default `500` ms (0–10,000), to spread the load |
 | `SCAN_DNS` | no | `auto` (default: plain DNS to the resolvers below, DNS over HTTPS if that doesn't answer), `udp` or `doh` |
@@ -77,24 +77,37 @@ Check: `<PUBLIC_URL>/health` answers `{"status":"ok","version":"…"}`.
 
 ## 3. Sign-in with Supertext accounts
 
-Staff open the page with their Supertext account, the same login as Supertext Plugin Health and with the same Person Service client. Only the role `Administrator`, an address in `OIDC_ALLOWED_EMAILS`, or an address or domain on the page's *Access* tab gets in. A session lasts 12 hours; *Sign out* ends it here and at the Person Service.
+Staff open the page with their Supertext account (the same login as Supertext Plugin Health), through Web Stack Atlas's own Person Service client **`Supertext.WebstackAtlas.UI`**. Only the role `Administrator`, an address in `OIDC_ALLOWED_EMAILS`, or an address or domain on the page's *Access* tab gets in. A session lasts 12 hours; *Sign out* ends it here and at the Person Service.
 
-1. **Allow Web Stack Atlas in Plugin Health's client** (repository `Supertext.Person`, Azure DevOps): in `Supertext.Person.Web/charts/appsettings/appsettings.Starprod.k8s.sn.json`, in the `IdentityServer.Clients` entry with `"ClientId": "Supertext.PluginHealth.Admin.UI"`, add the service's two addresses and keep the others:
+1. **The client** (repository `Supertext.Person`, Azure DevOps): in `Supertext.Person.Web/charts/appsettings/appsettings.Starprod.k8s.sn.json` (production) and `appsettings.Starstage.k8s.sn.json` (staging), in `IdentityServer.Clients`:
 
    ```json
-   "RedirectUris": [
-     "https://pluginhealth.supertext.com/auth/callback",
-     "https://agent-toolbox-production.up.railway.app/auth/callback",
-     "https://www.webstackatlas.com/auth/callback"
-   ],
-   "PostLogoutRedirectUris": [
-     "https://pluginhealth.supertext.com/login",
-     "https://agent-toolbox-production.up.railway.app/auth/signed-out",
-     "https://www.webstackatlas.com/auth/signed-out"
-   ],
+   {
+     "Enabled": true,
+     "ClientId": "Supertext.WebstackAtlas.UI",
+     "ClientName": "Supertext WebstackAtlas",
+     "AllowedGrantTypes": [ "authorization_code" ],
+     "RequireClientSecret": false,
+     "RequirePkce": true,
+     "AllowAccessTokensViaBrowser": false,
+     "AllowOfflineAccess": false,
+     "RedirectUris": [
+       "https://website-system-scan-production.up.railway.app/auth/callback",
+       "https://www.webstackatlas.com/auth/callback"
+     ],
+     "PostLogoutRedirectUris": [
+       "https://website-system-scan-production.up.railway.app/auth/signed-out",
+       "https://www.webstackatlas.com/auth/signed-out"
+     ],
+     "AllowedScopes": [ "openid", "profile", "email", "custom.profile" ],
+     "RequireConsent": false,
+     "AlwaysIncludeUserClaimsInIdToken": true,
+     "AccessTokenLifetime": 300
+   }
    ```
 
-   Use the real address of the service (and the same in `PUBLIC_URL`). Nothing else in the client changes. Deploy the Person Service. Once the Toolbox has no browser page any more, its two entries can go.
+   The addresses must match `PUBLIC_URL` exactly (with `www.`). Deploy the Person Service. Staging is shared: a later staging deploy of another branch drops the client again (*unauthorized_client: Unknown client or client not enabled*), so keep it on `develop`.
+   Set `OIDC_ISSUER` to `https://www.supertext.com/person` for production, or `https://staging.supertext.com/person` to test against staging.
 2. **Check:** open the page, *Sign in with Supertext*, sign in with a staff account.
 
 Who may do what: everyone signed in looks at results, domains and activity and downloads CSVs. Only the role `SuperAdmin` starts and manages runs, updates and uploads lists and manages the *Access* list; someone who just got the role signs out and in again once. Removing a role ends access within 12 hours; changing `SESSION_SECRET` signs everyone out at once.
@@ -126,6 +139,7 @@ The copy needs about as much free space on the Postgres volume as the scan takes
 | Symptom | Cause and fix |
 | --- | --- |
 | The service doesn't start: *Supertext sign-in is not set up* or *SESSION_SECRET must be at least 32 characters* | Set `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `SESSION_SECRET` (step 1); the start-up error names the setting that's wrong |
+| The Person Service shows *unauthorized_client: Unknown client or client not enabled* | The Person Service that's running doesn't have the client: on staging, usually because another branch was deployed since. Deploy the branch with the client again (step 3.1) |
 | The Person Service shows *invalid redirect_uri* or *unauthorized client* | The service's `/auth/callback` address isn't in the client's `RedirectUris` (step 3.1), or `PUBLIC_URL` differs from the registered address |
 | *Your Supertext account isn't allowed to use Web Stack Atlas* | No `Administrator` role, and the address isn't in `OIDC_ALLOWED_EMAILS` or on the *Access* tab. The log says `Sign-in refused: not allowed by the staff rule` |
 | No *New scan* and no *Access* tab after signing in, or `superadmin_only` | The account doesn't have the `SuperAdmin` role in its sign-in. Give it the role in the Person Service, then sign out and in again |

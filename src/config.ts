@@ -68,7 +68,7 @@ export interface ScanSettings {
 
 /**
  * Sign-in to the browser pages with a Supertext account: OpenID Connect against Supertext's
- * Person Service, the same way and with the same client as Supertext Plugin Health.
+ * Person Service, the same way as Supertext Plugin Health, with the client Supertext.WebstackAtlas.UI.
  */
 export interface OidcSettings {
   /** https://www.supertext.com/person (http only for localhost outside production). */
