@@ -7,7 +7,8 @@ Finds websites that run a system Supertext integrates with (CMS, shop, PIM and m
 **https://www.webstackatlas.com** itself is public (no sign-in), for prospects, partners and anyone curious:
 
 - **The map and figures:** per country the share of sites on each of the leading website systems (CMS and site generators), counted over each country's best ranked 2,000 domains so countries compare fairly. Pick a system to colour the map by it; pick a country for its top three. Counts only: no domains, companies, agencies or lead scores.
-- **Check a website:** enter an address (Swiss, Liechtenstein or another of the 32 country endings, or `.com`, `.eu`, `.org` and a few more). If we scanned it in the last 90 days, you see that result and its date; otherwise it's scanned at once (a few seconds). It shows the systems by category, the languages, and where Supertext has a plugin (or one planned). A website not on our lists is scanned without being stored. Each visitor can start 5 new scans an hour (answers from stored results don't count).
+- **Check a website:** on load it shows an example, one of the best ranked sites we found a CMS or site generator on, at random (*Show another* picks a new one).
+  Then enter an address (Swiss, Liechtenstein or another of the 32 country endings, or `.com`, `.eu`, `.org` and a few more). If we scanned it in the last 90 days, you see that result and its date; otherwise it's scanned at once (a few seconds). It shows the systems by category, the languages, and where Supertext has a plugin (or one planned), each linked to its page on integrations.supertext.com. A website not on our lists is scanned without being stored. Each visitor can start 5 new scans an hour (answers from stored results don't count).
 - **Request access:** name, e-mail, company and a note. The request lands on the *Access* tab (below) and, when e-mail is set up, in Remy's inbox; the reply goes to the address given.
 
 Staff use *Sign in* at the top right.

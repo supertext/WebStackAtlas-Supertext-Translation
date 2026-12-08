@@ -118,10 +118,27 @@ describe('public page', () => {
     expect(first.stored).toBe(false);
     expect(first.systems.map((s) => s.id)).toContain('wordpress');
     expect(first.systems.find((s) => s.id === 'wordpress')?.plugin).toBe('live');
+    expect((first.systems.find((s) => s.id === 'wordpress') as { link?: string })?.link).toBe('https://integrations.supertext.com/en/integrations');
     const again = (await (await r.pub('/scan', { url: 'www.wp.ch' })).json()) as { stored: boolean; scannedAt: string; systems: { id: string }[] };
     expect(again.stored).toBe(true);
     expect(again.scannedAt).toBeTruthy();
     expect(again.systems.map((s) => s.id)).toContain('wordpress');
+  });
+
+  it('shows one of the sites we found a system on as an example', async () => {
+    const r = await rig();
+    expect(await (await r.app.request('/public/api/example')).json()).toEqual({ example: null });
+    await knowTranco(r);
+    await r.pub('/scan', { url: 'wp.ch' });
+    const r2 = await rig();
+    // A fresh pool (the first rig's was read while nothing was found).
+    await knowTranco(r2);
+    await r2.pub('/scan', { url: 'wp.ch' });
+    const data = (await (await r2.app.request('/public/api/example')).json()) as { example: { domain: string; stored: boolean; systems: { id: string }[] } };
+    expect(data.example.domain).toBe('wp.ch');
+    expect(data.example.stored).toBe(true);
+    expect(data.example.systems.map((s) => s.id)).toContain('wordpress');
+    expect(JSON.stringify(data)).not.toMatch(/company|agency|score|uid/i);
   });
 
   it('refuses addresses outside the allowed domains', async () => {

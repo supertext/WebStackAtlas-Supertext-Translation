@@ -807,6 +807,18 @@ describe('Supertext plugin filter', () => {
     expect(catalog.tools('planned', ['notion', 'typo3'])).toEqual(['notion']);
   });
 
+  it('links each plugin to its tile’s own address on the integrations page', async () => {
+    const catalog = new PluginCatalog('https://integrations.supertext.com/en/integrations', (async () => new Response('')) as unknown as typeof fetch);
+    expect(catalog.link('strapi')).toBe('https://integrations.supertext.com/en/integrations/strapi'); // snapshot: the id
+    expect(catalog.link('notion')).toBeNull(); // no plugin
+    const html = page(many + tile('wordpress', 'tile integration') + tile('sanity', 'tile integration planned') + tile('notion', 'chip request'));
+    const read = new PluginCatalog('https://integrations.supertext.com/en/integrations', (async () => new Response(html)) as unknown as typeof fetch);
+    expect(await read.refresh()).toBe(true);
+    expect(read.link('wordpress-polylang')).toBe('https://integrations.supertext.com/en/integrations/wordpress');
+    expect(read.link('sanity')).toBe('https://integrations.supertext.com/en/integrations/sanity');
+    expect(read.link('notion')).toBeNull();
+  });
+
   it('filters results to sites with a Supertext plugin', async () => {
     const store = new MemoryScanStore();
     const { emptyRow } = await import('../src/scan/detect.js');

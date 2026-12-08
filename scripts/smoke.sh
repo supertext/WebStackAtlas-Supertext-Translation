@@ -46,6 +46,7 @@ curl -sfI "$base/ui/web-stack-atlas" | grep -qi "content-security-policy: defaul
 curl -sf "$base/" | grep -q 'src="/landing.js"' || fail "landing page"
 curl -sfI "$base/landing.js" | grep -qi "content-security-policy: default-src 'none'" || fail "landing headers"
 curl -sf "$base/public/api/stats" | grep -q '"depth":2000' || fail "public stats"
+curl -sf "$base/public/api/example" | grep -q '"example"' || fail "public example"
 pub=(-H 'Content-Type: application/json' -H 'X-Web-Stack-Atlas-Public: 1' -H "Origin: $base")
 [ "$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -H "Origin: $base" --data '{"url":"wp.ch"}' "$base/public/api/scan")" = 403 ] || fail "public scan without header"
 curl -s "${pub[@]}" --data '{"url":"https://www.wp.ch/"}' "$base/public/api/scan" | grep -q '"id":"wordpress"' || fail "public scan"

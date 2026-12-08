@@ -228,6 +228,11 @@ button[type="submit"]:disabled { opacity: .6; cursor: progress; }
 .result dd { margin: 0; }
 .result .plugin { display: inline-block; margin-left: 8px; font-size: 12px; font-weight: 600; color: var(--night); background: var(--mint); border-radius: 999px; padding: 1px 8px; }
 .result .plugin.planned { background: transparent; color: var(--heading); border: 1px solid var(--heading); }
+.result a.plugin { text-decoration: none; }
+.result .example { max-width: none; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 0 6px; font-size: 13px; color: var(--muted); }
+.result .another { background: none; border: 0; padding: 0; font: inherit; font-size: 13px; color: var(--heading); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.result .another:hover { color: var(--link-hover); }
+.result a.plugin:hover { text-decoration: underline; text-underline-offset: 2px; }
 
 .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 28px 40px; margin: 24px 0 0; }
 .features div { border-top: 2px solid var(--heading); padding-top: 12px; }
@@ -339,8 +344,19 @@ const JS = String.raw`'use strict';
     $('note').textContent = 'Each country’s ' + fmt(stats.depth) + ' best-ranked domains (Tranco and Common Crawl); the CMS and site builders found on them. As of ' + new Date(stats.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) + '.';
   }
 
+  // The plugin badge links to the integration's page (only ever on integrations.supertext.com).
+  function badge(s) {
+    if (s.plugin !== 'live' && s.plugin !== 'planned') return null;
+    const text = s.plugin === 'live' ? 'Supertext plugin' : 'Plugin planned';
+    const cls = s.plugin === 'live' ? 'plugin' : 'plugin planned';
+    if (typeof s.link === 'string' && s.link.startsWith('https://integrations.supertext.com/')) {
+      return h('a', { class: cls, href: s.link, target: '_blank', rel: 'noopener', 'aria-label': text + ' for ' + s.name + ' (integrations.supertext.com, opens in a new tab)' }, text);
+    }
+    return h('span', { class: cls }, text);
+  }
+
   // ---- Check a website ----
-  function showResult(r) {
+  function showResult(r, example) {
     const when = new Date(r.scannedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
     const rows = [];
     if (!r.found) {
@@ -350,16 +366,30 @@ const JS = String.raw`'use strict';
       for (const s of r.systems) { if (!groups.has(s.categoryName)) groups.set(s.categoryName, []); groups.get(s.categoryName).push(s); }
       for (const [cat, list] of groups) {
         rows.push(h('div', {}, h('dt', {}, cat), h('dd', {}, ...list.map((s, i) => h('span', {}, i ? ', ' : '', s.name,
-          s.plugin === 'live' ? h('span', { class: 'plugin' }, 'Supertext plugin') : s.plugin === 'planned' ? h('span', { class: 'plugin planned' }, 'Plugin planned') : null)))));
+          badge(s))))));
       }
     }
     rows.push(h('div', {}, h('dt', {}, 'Languages'), h('dd', {}, r.languages.length ? r.languages.map((l) => l.toUpperCase()).join(', ') : 'One, or none we could tell')));
+    const another = example ? h('button', { type: 'button', class: 'another' }, 'Show another') : null;
+    if (another) another.addEventListener('click', loadExample);
     $('result').replaceChildren(
+      ...(example ? [h('p', { class: 'example' }, 'An example from our scans', another)] : []),
       h('h3', {}, r.domain),
-      h('p', { class: 'when' }, (r.stored ? 'From our scan of ' : 'Scanned just now, ') + when + '.'),
+      h('p', { class: 'when' }, example ? 'Scanned on ' + when + '.' : (r.stored ? 'From our scan of ' : 'Scanned just now, ') + when + '.'),
       h('dl', {}, ...rows),
     );
     $('result').hidden = false;
+  }
+
+  // On load, one of the best ranked sites we scanned, at random, so the section isn't empty.
+  let checked = false;
+  async function loadExample() {
+    try {
+      const res = await fetch('/public/api/example', { credentials: 'same-origin' });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.example && !checked) showResult(data.example, true);
+    } catch { /* the section works without it */ }
   }
 
   $('check-form').addEventListener('submit', async (e) => {
@@ -372,6 +402,7 @@ const JS = String.raw`'use strict';
     msg.textContent = 'Looking it up… a new scan takes up to half a minute.';
     try {
       const r = await post('/scan', { url });
+      checked = true;
       msg.textContent = '';
       showResult(r);
     } catch (err) {
@@ -404,6 +435,7 @@ const JS = String.raw`'use strict';
   });
 
   loadStats();
+  loadExample();
 })();
 `;
 

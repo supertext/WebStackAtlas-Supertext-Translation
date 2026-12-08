@@ -7,7 +7,7 @@ import { parseRequest, RequestError, type AccessRequests } from '../requests.js'
 import { COUNTRY_NAME, COUNTRY_TLDS } from './countries.js';
 import { normalizeDomain, type Row } from './detect.js';
 import { CATEGORY, CONTEXT_TOOLS, TOOL_NAMES, type Category } from './fingerprints.js';
-import type { PluginCatalog } from './plugins.js';
+import { INTEGRATIONS_PAGE, type PluginCatalog } from './plugins.js';
 import type { Runner } from './runner.js';
 import type { ScanStore } from './store.js';
 
@@ -21,6 +21,8 @@ import type { ScanStore } from './store.js';
 
 /** Each country's best ranked domains the statistics count: every country fully scanned at this depth. */
 export const STATS_DEPTH = 2000;
+/** How many of the best ranked sites with a CMS or site generator the page's example is picked from. */
+export const EXAMPLE_POOL = 500;
 /** A stored result younger than this answers a scan request; older ones are scanned again. */
 export const STORED_DAYS = 90;
 /** Top-level domains a visitor may ask about: the 32 countries and the usual generic ones. */
@@ -68,6 +70,8 @@ export interface PublicSystem {
   categoryName: string;
   /** Supertext's plugin for it: live, planned, or none known. */
   plugin?: 'live' | 'planned';
+  /** Its page on integrations.supertext.com (with a plugin only). */
+  link?: string;
 }
 
 /** What a visitor sees about one site: the systems, languages and title, nothing about the company. */
@@ -77,9 +81,12 @@ export function publicView(domain: string, row: Row | null, plugins: PluginCatal
     const category = CATEGORY.get(id) ?? 'other';
     // Plain WordPress: Supertext's WordPress plugins (Polylang, WPML) are listed under their own ids.
     const ids = id === 'wordpress' ? ['wordpress-polylang', 'wordpress-wpml'] : [id];
-    const s = ids.map((i) => plugins.status(i)).find((x) => x === 'live') ?? ids.map((i) => plugins.status(i)).find((x) => x === 'planned');
-    const plugin = category !== 'other' && PLUGIN_CATEGORIES.has(category) && (s === 'live' || s === 'planned') ? s : undefined;
-    return { id, name: TOOL_NAMES[id] ?? id, category, categoryName: category === 'other' ? 'Other' : CATEGORY_NAMES[category], ...(plugin ? { plugin } : {}) };
+    const best = ids.find((i) => plugins.status(i) === 'live') ?? ids.find((i) => plugins.status(i) === 'planned');
+    const s = best ? plugins.status(best) : undefined;
+    const plugin = best && category !== 'other' && PLUGIN_CATEGORIES.has(category) && (s === 'live' || s === 'planned') ? s : undefined;
+    // Plain WordPress: there are two plugins (Polylang, WPML), so the overview rather than one of them.
+    const link = plugin && best ? (id === 'wordpress' ? INTEGRATIONS_PAGE : plugins.link(best)) : null;
+    return { id, name: TOOL_NAMES[id] ?? id, category, categoryName: category === 'other' ? 'Other' : CATEGORY_NAMES[category], ...(plugin ? { plugin } : {}), ...(link ? { link } : {}) };
   });
   const languages = row ? row.languages.split(' ').filter(Boolean) : [];
   return { domain, found: systems.length > 0, systems, languages, title: row?.title ?? '' };
@@ -151,6 +158,22 @@ export function publicRoutes(deps: PublicDeps): Hono {
     };
     stats = { at: Date.now(), data: out };
     return c.json(out);
+  });
+
+  /**
+   * An example for the page to show at load: one of the best ranked sites we found a CMS or site
+   * generator on, picked at random. The candidates (EXAMPLE_POOL) are read once an hour.
+   */
+  let pool: { at: number; rows: { domain: string; row: Row; scannedAt: string }[] } | null = null;
+  const systemIds = [...CATEGORY].filter(([, cat]) => cat === 'cms' || cat === 'ssg').map(([id]) => id);
+  api.get('/example', async (c) => {
+    if (!pool || Date.now() - pool.at > 3_600_000) {
+      const { rows } = await store.domains({ scanned: 'found', anyOf: systemIds, sort: { key: 'rank', dir: 'asc' }, offset: 0, limit: EXAMPLE_POOL });
+      pool = { at: Date.now(), rows: rows.flatMap((r) => (r.result && r.lastScannedAt ? [{ domain: r.domain, row: r.result, scannedAt: r.lastScannedAt }] : [])) };
+    }
+    if (!pool.rows.length) return c.json({ example: null });
+    const pick = pool.rows[Math.floor(Math.random() * pool.rows.length)];
+    return c.json({ example: { ...publicView(pick.domain, pick.row, plugins), scannedAt: pick.scannedAt, stored: true } });
   });
 
   /** One website: our stored result when we have a recent one, else a fresh scan (rate limited). */
