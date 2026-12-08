@@ -204,7 +204,10 @@ describe('mail and requests', () => {
     const failing = sendgridMailer(testConfig({ MAIL_SENDGRID_API_KEY: 'k', MAIL_FROM: 'a@b.example', ACCESS_REQUEST_MAIL_TO: 'c@d.example' }), async () => {
       throw new Error('down');
     });
-    expect(await failing!.send({ subject: 's', text: 't' })).toBe(false);
+    expect(await failing!.send({ subject: 's', text: 't' })).toEqual({ ok: false, reason: 'SendGrid could not be reached' });
+    const refused = sendgridMailer(testConfig({ MAIL_SENDGRID_API_KEY: 'k', MAIL_FROM: 'a@b.example', ACCESS_REQUEST_MAIL_TO: 'c@d.example' }), async () =>
+      new Response(JSON.stringify({ errors: [{ field: 'from', message: 'The from address does not match a verified Sender Identity. a@b.example' }] }), { status: 403 }));
+    expect(await refused!.send({ subject: 's', text: 't' })).toEqual({ ok: false, reason: 'HTTP 403: from: The from address does not match a verified Sender Identity. <address>' });
   });
 
   it('only allows SendGrid hosts', () => {

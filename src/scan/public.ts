@@ -201,7 +201,7 @@ export function publicRoutes(deps: PublicDeps): Hono {
       if (e instanceof RequestError) throw new ToolError(429, e.code, e.message);
       throw e;
     }
-    let mailed = false;
+    let mailed: Awaited<ReturnType<Mailer['send']>> | null = null;
     if (mailer) {
       mailed = await mailer.send({
         subject: `Web Stack Atlas: access request from ${saved.name}${saved.company ? ` (${saved.company})` : ''}`,
@@ -219,7 +219,7 @@ export function publicRoutes(deps: PublicDeps): Hono {
       });
     }
     // No name or address in the log: it's personal data.
-    activity.info('service', `New access request (${mailer ? (mailed ? 'mailed' : 'the e-mail could not be sent') : 'e-mail is not set up'}); see the Access tab.`);
+    activity.info('service', `New access request (${!mailed ? 'e-mail is not set up' : mailed.ok ? 'mailed' : `the e-mail could not be sent, SendGrid says ${mailed.reason}`}); see the Access tab.`);
     return c.json({ ok: true });
   });
 

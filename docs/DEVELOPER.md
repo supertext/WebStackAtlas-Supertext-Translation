@@ -62,7 +62,7 @@ The request log is method, path, status and duration: never query strings, heade
 
 ### E-mail (SendGrid)
 
-`mail.ts` sends `POST <MAIL_SENDGRID_API_BASE>/v3/mail/send` with `Authorization: Bearer <MAIL_SENDGRID_API_KEY>` and `{personalizations:[{to:[{email}]}], from:{email,name}, reply_to:{email}, subject, content:[{type:"text/plain", value}]}`; SendGrid answers 202 when it accepts the mail. 10 s timeout; a failure returns false and is never thrown or logged with details. The base is only `https://api.sendgrid.com` or `https://api.eu.sendgrid.com` (EU-region accounts); with `SCAN_BASE_URL_FOR_TESTS` it's the stand-in's `/sendgrid`, which records the mails (`standIn.mails`). SendGrid only sends from a verified sender identity (domain authentication, or single sender verification for testing).
+`mail.ts` sends `POST <MAIL_SENDGRID_API_BASE>/v3/mail/send` with `Authorization: Bearer <MAIL_SENDGRID_API_KEY>` and `{personalizations:[{to:[{email}]}], from:{email,name}, reply_to:{email}, subject, content:[{type:"text/plain", value}]}`; SendGrid answers 202 when it accepts the mail. 10 s timeout; never throws. A refusal returns SendGrid's status and error text (`errors[].field: message`, addresses replaced by `<address>`, at most 200 characters), which the Activity line shows: *the e-mail could not be sent, SendGrid says HTTP 403: …*. The base is only `https://api.sendgrid.com` or `https://api.eu.sendgrid.com` (EU-region accounts); with `SCAN_BASE_URL_FOR_TESTS` it's the stand-in's `/sendgrid`, which records the mails (`standIn.mails`). SendGrid only sends from a verified sender identity (domain authentication, or single sender verification for testing).
 
 ## Detection
 

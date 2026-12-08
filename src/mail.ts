@@ -6,9 +6,27 @@ import type { Config } from './config.js';
  * ACCESS_REQUEST_MAIL_TO the service works the same and only says on the Activity tab that nothing
  * was mailed.
  */
+export type MailResult = { ok: true } | { ok: false; reason: string };
+
 export interface Mailer {
-  /** True when SendGrid accepted the mail. Never throws. */
-  send(mail: { subject: string; text: string; replyTo?: string }): Promise<boolean>;
+  /** Whether SendGrid accepted the mail, and SendGrid's reason when not (addresses blanked). Never throws. */
+  send(mail: { subject: string; text: string; replyTo?: string }): Promise<MailResult>;
+}
+
+/** SendGrid's error text without addresses (it can quote the sender), at most 200 characters. */
+export function refusal(status: number, body: string): string {
+  let message = '';
+  try {
+    const errors = (JSON.parse(body) as { errors?: { message?: unknown; field?: unknown }[] }).errors ?? [];
+    message = errors
+      .map((e) => [typeof e.field === 'string' ? e.field : '', typeof e.message === 'string' ? e.message : ''].filter(Boolean).join(': '))
+      .filter(Boolean)
+      .join('; ');
+  } catch {
+    /* not JSON */
+  }
+  message = message.replace(/[^\s@<>"']+@[^\s@<>"']+/g, '<address>').replace(/\s+/g, ' ').trim().slice(0, 200);
+  return `HTTP ${status}${message ? `: ${message}` : ''}`;
 }
 
 /** "Web Stack Atlas <scan@webstackatlas.com>" or "scan@webstackatlas.com" → SendGrid's {email, name}. */
@@ -35,9 +53,10 @@ export function sendgridMailer(config: Config, doFetch: typeof fetch): Mailer | 
           }),
           signal: AbortSignal.timeout(10_000),
         });
-        return res.status === 202 || res.ok;
-      } catch {
-        return false;
+        if (res.status === 202 || res.ok) return { ok: true };
+        return { ok: false, reason: refusal(res.status, (await res.text().catch(() => '')).slice(0, 4000)) };
+      } catch (error) {
+        return { ok: false, reason: error instanceof Error && error.name === 'TimeoutError' ? 'no answer within 10 s' : 'SendGrid could not be reached' };
       }
     },
   };

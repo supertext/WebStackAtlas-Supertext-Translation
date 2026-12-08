@@ -72,7 +72,7 @@ Check: `<PUBLIC_URL>/health` answers `{"status":"ok","version":"…"}`.
 1. In SendGrid, verify the sender: *Settings → Sender Authentication*, best by authenticating the domain (`webstackatlas.com` or `supertext.com`); SendGrid only sends from a verified sender identity. Single sender verification is meant for testing.
 2. Create an API key (*Settings → API Keys*) and put it into Railway as `MAIL_SENDGRID_API_KEY`, never in the repo or a chat.
 3. Set `MAIL_FROM` to the verified address and `ACCESS_REQUEST_MAIL_TO` to yours, then deploy.
-4. Check: send a request on the public page. The *Activity* tab says *New access request (mailed)*; *the e-mail could not be sent* means SendGrid refused it (usually the sender isn't verified or the key is wrong).
+4. Check: send a request on the public page. The *Activity* tab says *New access request (mailed)*; *the e-mail could not be sent, SendGrid says …* gives SendGrid's own reason; usually the API key or a `MAIL_FROM` that isn't a verified sender.
 
 ## 3. Sign-in with Supertext accounts
 
