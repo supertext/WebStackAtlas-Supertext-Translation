@@ -2,7 +2,7 @@ import { createSession, SESSION_COOKIE, type SessionUser } from '../src/auth/ses
 import { loadConfig, type Config } from '../src/config.js';
 
 /** The page's API: everything the tests call. */
-export const API = '/ui/system-scan/api';
+export const API = '/ui/web-stack-atlas/api';
 
 /** Signs the test sessions (testConfig sets it). */
 export const SESSION_SECRET = 'test-session-secret-0123456789abcdefghijklmnop';
@@ -23,7 +23,7 @@ export function testConfig(env: Record<string, string> = {}): Config {
 /** What the page sends: the session cookie of a signed-in person and the page's header. */
 export function uiHeaders(user: Partial<SessionUser> = {}): Record<string, string> {
   const session = createSession(SESSION_SECRET, { sub: 'ada', name: 'Ada Lovelace', email: 'ada@supertext.com', access: 'admin', superAdmin: true, ...user });
-  return { cookie: `${SESSION_COOKIE}=${session.value}`, 'X-System-Scan-UI': '1' };
+  return { cookie: `${SESSION_COOKIE}=${session.value}`, 'X-Web-Stack-Atlas-UI': '1' };
 }
 
 /** A SuperAdmin's headers (may start runs and change lists). */

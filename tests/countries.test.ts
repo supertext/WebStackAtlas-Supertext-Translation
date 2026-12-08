@@ -4,7 +4,7 @@ import { createApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 import { COUNTRIES, readCountrySettings, splitHost } from '../src/scan/countries.js';
 import { emptyRow, normalizeDomain } from '../src/scan/detect.js';
-import { createSystemScan } from '../src/scan/index.js';
+import { createWebStackAtlas } from '../src/scan/index.js';
 import { saveUpload } from '../src/scan/sources.js';
 import { MemoryScanStore, PostgresScanStore } from '../src/scan/store.js';
 import { ensureDatabase } from '../src/store/database.js';
@@ -27,7 +27,7 @@ async function rig() {
   const store = new MemoryScanStore();
   const config = testConfig({ SCAN_BASE_URL_FOR_TESTS: standIn.url, SCAN_DNS: 'doh' });
   const activity = new Activity({ console: false });
-  const app = createApp({ config, scan: createSystemScan({ store, saveEveryMs: 0 }), activity });
+  const app = createApp({ config, scan: createWebStackAtlas({ store, saveEveryMs: 0 }), activity });
   const call = async (method: string, path: string, body?: unknown) => {
     const res = await app.request(path, { method, headers: { ...AUTH, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
     return { status: res.status, body: (await res.json()) as any };

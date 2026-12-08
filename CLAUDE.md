@@ -1,6 +1,6 @@
 # Working on this repository
 
-**Web Stack Atlas**: an internal service on Railway with a staff page and a public page (the repo, service, paths, cookies and headers keep the technical name *system-scan*). It finds websites (Switzerland, Liechtenstein and 30 other European countries) that run a system Supertext integrates with, reads the company and the web agency behind them and scores them as leads. Staff sign in with their Supertext account; there is no token API, CLI or MCP. Split off from the Agent Toolbox's *stack scan* on 26 November 2026. Internal, English only. Repo `supertext/Website-System-Scan`.
+**Web Stack Atlas**: an internal service on Railway with a staff page and a public page. It finds websites (Switzerland, Liechtenstein and 30 other European countries) that run a system Supertext integrates with, reads the company and the web agency behind them and scores them as leads. Staff sign in with their Supertext account; there is no token API, CLI or MCP. Split off from the Agent Toolbox's *stack scan* on 26 November 2026. Internal, English only. Repo `supertext/Website-System-Scan`.
 
 ## Stack and commands
 
@@ -11,7 +11,7 @@
 
 ## Rules (always)
 
-- Only `/health`, `/auth/*`, the pages' static files (`/`, `/landing.*`, `/ui/system-scan/…`) and `/public/api/*` are public. `/public/api/*` gives aggregates only (counts and shares, never domains, companies, agencies or scores), the result of the one site a visitor asks about (systems, languages, title) and takes access requests; its POSTs need `X-System-Scan-Public: 1` and the own `Origin`, and are rate limited. The page's data comes from `/ui/system-scan/api/*`, which needs the session cookie **and** the `X-System-Scan-UI: 1` header and refuses other origins; anything but GET/HEAD needs the SuperAdmin role. Never add a route that answers per-domain data without a signed-in person, and never accept a token or a session in a URL.
+- Only `/health`, `/auth/*`, the pages' static files (`/`, `/landing.*`, `/ui/web-stack-atlas/…`) and `/public/api/*` are public. `/public/api/*` gives aggregates only (counts and shares, never domains, companies, agencies or scores), the result of the one site a visitor asks about (systems, languages, title) and takes access requests; its POSTs need `X-Web-Stack-Atlas-Public: 1` and the own `Origin`, and are rate limited. The page's data comes from `/ui/web-stack-atlas/api/*`, which needs the session cookie **and** the `X-Web-Stack-Atlas-UI: 1` header and refuses other origins; anything but GET/HEAD needs the SuperAdmin role. Never add a route that answers per-domain data without a signed-in person, and never accept a token or a session in a URL.
 - Sign-in: OIDC against the Person Service, same client as Supertext Plugin Health, `Administrator` role (or the Access list) to look, `SuperAdmin` to change. Pages keep the referrer policy `same-origin` and sign out with `fetch`.
 - Pages are static files with a strict CSP (`script-src 'self'`, no inline styles or scripts); values from scanned websites are set with `textContent` only, never `innerHTML`.
 - **Never log** session secrets, cookies, OAuth codes, ID tokens, query strings or request bodies. The request log is method, path, status, duration. The smoke test greps the log for secrets; keep that.
@@ -20,7 +20,7 @@
 - Reading a page goes through `withinTime` (`scan/guard.ts`); patterns that run over whole pages must stay linear (bounded quantifiers, anchored starts).
 - Errors are `ToolError(status, code, message)` → `{"error": {code, message}}`. Codes are a contract with the page: don't rename them.
 - Only state facts about the scanned sources (Tranco, Common Crawl, Zefix, vendors' signals) that you've checked on their own docs or sites; record them with a link in `docs/DEVELOPER.md` → *Facts* / *Sources*.
-- The Postgres is shared with the CMS demos: big imports check the disk (`DB_VOLUME_MB`). Don't release while a run or a list download is going (check the logs for `[system-scan]`).
+- The Postgres is shared with the CMS demos: big imports check the disk (`DB_VOLUME_MB`). Don't release while a run or a list download is going (check the logs for `[web-stack-atlas]`).
 - One replica on Railway: in-memory state (runs in progress, pending sign-ins, caches) is fine, but say so in the docs.
 
 ## Docs (same commit)
@@ -33,7 +33,7 @@
 
 ## Hosting
 
-Railway project *supertext-cms-demos*, service **Website-System-Scan** (`46cf7bfe-1ef8-459f-848c-0bfe886b381b`), https://www.webstackatlas.com (DNS at cyon) → port 8080, `Dockerfile` (set on the service; Railway ignores `railway.json`), health check `/health`, own database `supertext_system_scan` on the shared Postgres. Don't `export-ignore` anything the Dockerfile copies.
+Railway project *supertext-cms-demos*, service **Web-Stack-Atlas** (`46cf7bfe-1ef8-459f-848c-0bfe886b381b`), https://www.webstackatlas.com (DNS at cyon) → port 8080, `Dockerfile` (set on the service; Railway ignores `railway.json`), health check `/health`, own database `supertext_web_stack_atlas` on the shared Postgres. Don't `export-ignore` anything the Dockerfile copies.
 
 ## Checks and alerts
 

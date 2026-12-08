@@ -18,7 +18,7 @@ import type { Dns } from '../src/scan/dns.js';
 import { Runner } from '../src/scan/runner.js';
 import { CATEGORY, Evidence, HubSpot, matchPage, type Page } from '../src/scan/fingerprints.js';
 import { guardedLookup, isPrivateAddress, siteFetcher, type SiteFetcher } from '../src/scan/http.js';
-import { createSystemScan } from '../src/scan/index.js';
+import { createWebStackAtlas } from '../src/scan/index.js';
 import { MemoryScanStore, PostgresScanStore, type DomainQuery, type Job, type ScanStore } from '../src/scan/store.js';
 import { emptyRow } from '../src/scan/detect.js';
 import { TooSlow, withinTime } from '../src/scan/guard.js';
@@ -482,7 +482,7 @@ async function rig(options: { delayMs?: number; store?: ScanStore; standIn?: Sca
     SCAN_CONCURRENCY: '3',
     SCAN_ZEFIX_RPS: '10',
   });
-  const tool = createSystemScan({ store, fetchSite: fakeSites(options.delayMs), saveEveryMs: 0, retryWaitsMs: [1, 1] });
+  const tool = createWebStackAtlas({ store, fetchSite: fakeSites(options.delayMs), saveEveryMs: 0, retryWaitsMs: [1, 1] });
   const activity = new Activity({ console: false });
   const app = createApp({ config, scan: tool, startScan: options.startScan, activity, disk: options.disk });
   const r: Rig = {
@@ -520,20 +520,20 @@ async function refreshed(r: Rig, kind: string) {
 describe('scan API', () => {
   it('needs a signed-in person; the page files are public and locked down', async () => {
     const r = await rig();
-    expect((await r.app.request(API + '/jobs', { headers: { 'X-System-Scan-UI': '1' } })).status).toBe(401);
-    const html = await r.app.request('/ui/system-scan');
+    expect((await r.app.request(API + '/jobs', { headers: { 'X-Web-Stack-Atlas-UI': '1' } })).status).toBe(401);
+    const html = await r.app.request('/ui/web-stack-atlas');
     expect(html.status).toBe(200);
     expect(html.headers.get('content-security-policy')).toContain("script-src 'self'");
     expect(html.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
-    expect(await html.text()).toContain('/ui/system-scan/app.js');
-    const js = await r.app.request('/ui/system-scan/app.js');
+    expect(await html.text()).toContain('/ui/web-stack-atlas/app.js');
+    const js = await r.app.request('/ui/web-stack-atlas/app.js');
     expect(js.headers.get('content-type')).toContain('javascript');
     const code = await js.text();
     expect(code).not.toContain('innerHTML');
     expect(code).not.toContain('Bearer');
-    expect(code).toContain("'X-System-Scan-UI': '1'");
+    expect(code).toContain("'X-Web-Stack-Atlas-UI': '1'");
     expect(code).toContain('buildHow');
-    expect(await (await r.app.request('/ui/system-scan')).text()).toContain('How detection works');
+    expect(await (await r.app.request('/ui/web-stack-atlas')).text()).toContain('How detection works');
     const tools = (await (await r.call(API + '/tools')).json()) as { tools: { id: string; signals: unknown[]; context: boolean }[] };
     expect(tools.tools.find((t) => t.id === 'microsoft-365')).toMatchObject({ context: true });
     expect(tools.tools.every((t) => t.signals.length > 0)).toBe(true);
@@ -943,18 +943,18 @@ describe('activity log and disk guard', () => {
     const res = await r.call(API + '/activity');
     expect(res.status).toBe(200);
     const body = (await res.json()) as { entries: { source: string; level: string }[]; stored: boolean; disk: unknown };
-    expect(body.entries[0].source).toBe('system-scan');
+    expect(body.entries[0].source).toBe('web-stack-atlas');
     expect(body.stored).toBe(true);
     expect(body.disk).toBeNull();
   });
 
   it('needs a signed-in person and filters by level and source', async () => {
     const r = await rig();
-    expect((await r.app.request(API + '/activity', { headers: { 'X-System-Scan-UI': '1' } })).status).toBe(401);
+    expect((await r.app.request(API + '/activity', { headers: { 'X-Web-Stack-Atlas-UI': '1' } })).status).toBe(401);
     expect((await r.app.request(API + '/activity')).status).toBe(403);
     r.activity.info('service', 'a');
-    r.activity.warn('system-scan', 'b');
-    r.activity.error('system-scan', 'c');
+    r.activity.warn('web-stack-atlas', 'b');
+    r.activity.error('web-stack-atlas', 'c');
     const get = async (q: string) => ((await (await r.call(`${API}/activity${q}`)).json()) as { entries: { message: string }[] }).entries.map((e) => e.message);
     expect(await get('')).toEqual(['c', 'b', 'a']);
     expect(await get('?level=warn')).toEqual(['c', 'b']);
@@ -1233,7 +1233,7 @@ describe('one result per domain', () => {
   });
 });
 
-// With a Postgres (TEST_DATABASE_URL=postgres://…/system_scan_test): the same flows on the real store.
+// With a Postgres (TEST_DATABASE_URL=postgres://…/web_stack_atlas_test): the same flows on the real store.
 describe.skipIf(!process.env.TEST_DATABASE_URL)('scan on Postgres', () => {
   const url = process.env.TEST_DATABASE_URL ?? '';
   const fresh = async () => {
@@ -1304,8 +1304,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('scan on Postgres', () => {
     await admin.end();
     const first = new Activity({ console: false });
     await first.usePostgres(url);
-    first.info('system-scan', 'one');
-    first.error('system-scan', 'two');
+    first.info('web-stack-atlas', 'one');
+    first.error('web-stack-atlas', 'two');
     await first.close();
     const second = new Activity({ console: false });
     await second.usePostgres(url);

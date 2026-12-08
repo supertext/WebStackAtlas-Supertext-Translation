@@ -21,8 +21,8 @@ export interface ToolContext {
 }
 
 /**
- * The scan as the app mounts it: `api` at /ui/system-scan/api (behind the sign-in, see app.ts),
- * `ui` (static files) at /ui/system-scan, `start` after start-up (resume runs, refresh lists).
+ * The scan as the app mounts it: `api` at /ui/web-stack-atlas/api (behind the sign-in, see app.ts),
+ * `ui` (static files) at /ui/web-stack-atlas, `start` after start-up (resume runs, refresh lists).
  */
 export interface Tool {
   name: string;

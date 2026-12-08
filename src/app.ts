@@ -8,13 +8,13 @@ import { ToolError } from './errors.js';
 import { landingRoutes } from './landing.js';
 import { sendgridMailer, type Mailer } from './mail.js';
 import { AccessRequests } from './requests.js';
-import { systemScan } from './scan/index.js';
+import { webStackAtlas } from './scan/index.js';
 import type { DiskMeter } from './store/disk.js';
 import type { Tool, ToolContext } from './types.js';
 import { VERSION } from './version.js';
 
 /** Where the page lives; its data comes from `${PAGE}/api/*`. */
-export const PAGE = '/ui/system-scan';
+export const PAGE = '/ui/web-stack-atlas';
 
 export interface AppOptions {
   config: Config;
@@ -38,13 +38,13 @@ export interface AppOptions {
 }
 
 /**
- * The service: /health (public), /auth/* (Supertext sign-in), the page at /ui/system-scan and its
- * data at /ui/system-scan/api/* (session cookie + X-System-Scan-UI header, own origin only).
+ * The service: /health (public), /auth/* (Supertext sign-in), the page at /ui/web-stack-atlas and its
+ * data at /ui/web-stack-atlas/api/* (session cookie + X-Web-Stack-Atlas-UI header, own origin only).
  * There is no token API: everything goes through a signed-in person.
  */
 export function createApp(options: AppOptions) {
   const { config } = options;
-  const scan = options.scan ?? systemScan;
+  const scan = options.scan ?? webStackAtlas;
   const ctx: ToolContext = {
     config,
     fetch: options.fetch ?? fetch,
@@ -67,13 +67,16 @@ export function createApp(options: AppOptions) {
   }
 
   app.get('/health', (c) => c.json({ status: 'ok', version: VERSION }));
+  // The staff page's address before the rename to Web Stack Atlas (8 December 2026): bookmarks and old e-mails.
+  app.get('/ui/system-scan', (c) => c.redirect(PAGE, 301));
+  app.get('/ui/system-scan/', (c) => c.redirect(PAGE, 301));
   // The public page (static files) and its API: statistics, one-site scans, access requests.
   app.route('/', landingRoutes());
   const origin = new URL(config.publicUrl).origin;
   app.use('/public/api/*', async (c, next) => {
     if (c.req.method !== 'GET' && c.req.method !== 'HEAD') {
       // Only the public page itself: its header and the service's own origin (no forms from other sites).
-      if (c.req.header('x-system-scan-public') !== '1' || c.req.header('origin') !== origin) {
+      if (c.req.header('x-web-stack-atlas-public') !== '1' || c.req.header('origin') !== origin) {
         throw new ToolError(403, 'forbidden', 'Only the Web Stack Atlas page can send this.');
       }
     }

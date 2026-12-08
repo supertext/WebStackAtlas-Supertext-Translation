@@ -12,9 +12,9 @@ const FONTS: Record<string, Buffer> = {
 };
 
 /**
- * Web Stack Atlas page: three static files under /ui/system-scan. No data and no secrets in
- * them; the person signs in with Supertext (/auth) and the page calls /ui/system-scan/api with
- * the session cookie and the X-System-Scan-UI header. Strict CSP: only same-origin
+ * Web Stack Atlas page: three static files under /ui/web-stack-atlas. No data and no secrets in
+ * them; the person signs in with Supertext (/auth) and the page calls /ui/web-stack-atlas/api with
+ * the session cookie and the X-Web-Stack-Atlas-UI header. Strict CSP: only same-origin
  * script, style and fetch; values from scanned websites are set with textContent.
  */
 
@@ -27,16 +27,16 @@ const HTML = `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="same-origin">
 <title>Web Stack Atlas</title>
-<link rel="preload" href="/ui/system-scan/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/ui/system-scan/fonts/lexend-exa.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/ui/system-scan/app.css">
-<link rel="icon" type="image/svg+xml" href="/ui/system-scan/favicon.svg">
-<script src="/ui/system-scan/app.js" defer></script>
+<link rel="preload" href="/ui/web-stack-atlas/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/ui/web-stack-atlas/fonts/lexend-exa.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/ui/web-stack-atlas/app.css">
+<link rel="icon" type="image/svg+xml" href="/ui/web-stack-atlas/favicon.svg">
+<script src="/ui/web-stack-atlas/app.js" defer></script>
 </head>
 <body>
 <header class="top">
   <div class="top-in">
-    <a class="wordmark" href="/ui/system-scan"><img src="/ui/system-scan/logo.svg" alt="Supertext" width="122" height="22"></a>
+    <a class="wordmark" href="/ui/web-stack-atlas"><img src="/ui/web-stack-atlas/logo.svg" alt="Supertext" width="122" height="22"></a>
     <span class="divider" aria-hidden="true"></span>
     <div class="title">
       <h1 id="page-h">Web Stack Atlas</h1>
@@ -79,7 +79,7 @@ const HTML = `<!doctype html>
   <div class="signin card">
     <h2>Sign in</h2>
     <p>Sign in with your Supertext account. Only Supertext staff can use Web Stack Atlas.</p>
-    <a id="signin-link" class="btn btn-primary" href="/auth/login?next=/ui/system-scan">Sign in with Supertext</a>
+    <a id="signin-link" class="btn btn-primary" href="/auth/login?next=/ui/web-stack-atlas">Sign in with Supertext</a>
     <p id="signin-error" class="error" role="alert"></p>
   </div>
 </section>
@@ -542,7 +542,7 @@ const HTML = `<!doctype html>
           <label class="sr-only" for="act-source">Tool</label>
           <select id="act-source" class="field">
             <option value="">Every tool</option>
-            <option value="system-scan">Scans and lists</option>
+            <option value="web-stack-atlas">Scans and lists</option>
             <option value="service">Service</option>
           </select>
         </div>
@@ -611,8 +611,8 @@ const HTML = `<!doctype html>
 </body>
 </html>`;
 
-const CSS = `@font-face { font-family: Inter; font-style: normal; font-display: swap; font-weight: 100 900; src: url(/ui/system-scan/fonts/inter.woff2) format("woff2"); }
-@font-face { font-family: "Lexend Exa"; font-style: normal; font-display: swap; font-weight: 100 900; src: url(/ui/system-scan/fonts/lexend-exa.woff2) format("woff2"); }
+const CSS = `@font-face { font-family: Inter; font-style: normal; font-display: swap; font-weight: 100 900; src: url(/ui/web-stack-atlas/fonts/inter.woff2) format("woff2"); }
+@font-face { font-family: "Lexend Exa"; font-style: normal; font-display: swap; font-weight: 100 900; src: url(/ui/web-stack-atlas/fonts/lexend-exa.woff2) format("woff2"); }
 :root {
   /* Supertext: deep green and mint on warm white, Lexend Exa for headings and figures. */
   --bg: #F7F5F3; --card: #FFFFFF; --line: #DFE1DF; --line-soft: #ECEBE7; --field: #DFE1DF;
@@ -1324,7 +1324,7 @@ const JS = `'use strict';
   let agencyFilter = null;
   // '' (all), 'live' (a Supertext plugin exists) or 'planned' (exists or planned), also remembered.
   let pluginFilter = '';
-  try { pluginFilter = localStorage.getItem('system-scan-plugin') || ''; } catch {}
+  try { pluginFilter = localStorage.getItem('web-stack-atlas-plugin') || ''; } catch {}
   /** Does the tool pass the "Show" filter? */
   const shown = (id) => {
     if (!pluginFilter) return true;
@@ -1333,7 +1333,7 @@ const JS = `'use strict';
     if (t.context) return false;
     return t.plugin === 'live' || (pluginFilter === 'planned' && t.plugin === 'planned');
   };
-  try { sortBy = localStorage.getItem('system-scan-sort') || 'lead'; } catch {}
+  try { sortBy = localStorage.getItem('web-stack-atlas-sort') || 'lead'; } catch {}
   /** "&sort=founded&dir=asc" for "founded:asc"; nothing for rank. */
   function sortQuery() {
     if (sortBy === 'rank') return '';
@@ -1540,7 +1540,7 @@ const JS = `'use strict';
     return letters.toUpperCase();
   }
   async function api(path, init = {}) {
-    const res = await fetch('/ui/system-scan/api' + path, { ...init, credentials: 'same-origin', headers: { 'X-System-Scan-UI': '1', ...(init.headers || {}) } });
+    const res = await fetch('/ui/web-stack-atlas/api' + path, { ...init, credentials: 'same-origin', headers: { 'X-Web-Stack-Atlas-UI': '1', ...(init.headers || {}) } });
     if (res.status === 401) {
       showSignIn('Your session has ended. Sign in again.');
       throw new Error('unauthorized');
@@ -2367,7 +2367,7 @@ const JS = `'use strict';
 
   /** Newest error id the person has seen on the Activity tab (this browser). */
   let seenError = 0;
-  try { seenError = Number(localStorage.getItem('system-scan-seen-error')) || 0; } catch {}
+  try { seenError = Number(localStorage.getItem('web-stack-atlas-seen-error')) || 0; } catch {}
   /** The red number on the Activity tab: errors since it was last opened. */
   async function checkErrors() {
     try {
@@ -2386,7 +2386,7 @@ const JS = `'use strict';
   function markSeen(id) {
     if (id <= seenError) return;
     seenError = id;
-    try { localStorage.setItem('system-scan-seen-error', String(id)); } catch {}
+    try { localStorage.setItem('web-stack-atlas-seen-error', String(id)); } catch {}
   }
 
   /** Entries on screen, newest first; \`older\`: page back from the oldest shown. */
@@ -2429,7 +2429,7 @@ const JS = `'use strict';
     }
     const day = (iso) => new Date(iso).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     let lastDay = '';
-    const names = { 'system-scan': 'Scans and lists', service: 'Service' };
+    const names = { 'web-stack-atlas': 'Scans and lists', service: 'Service' };
     for (const e of actEntries) {
       const d = day(e.at);
       if (d !== lastDay) { list.append(h('li', { class: 'day' }, d)); lastDay = d; }
@@ -2457,7 +2457,7 @@ const JS = `'use strict';
       parts.push(h('div', { class: 'big' }, mb(disk.usedBytes)), h('p', { class: 'hint' }, 'Used. Set TOOLBOX_DB_VOLUME_MB to the size of the volume to see how full it is.'));
     }
     parts.push(h('ul', { class: 'dbs' },
-      disk.databases.slice(0, 8).map((d) => h('li', { class: d.name === 'supertext_system_scan' ? 'own' : null }, h('span', {}, d.name === 'supertext_system_scan' ? 'supertext_system_scan (this service)' : d.name), h('span', {}, mb(d.bytes)))),
+      disk.databases.slice(0, 8).map((d) => h('li', { class: d.name === 'supertext_web_stack_atlas' ? 'own' : null }, h('span', {}, d.name === 'supertext_web_stack_atlas' ? 'supertext_web_stack_atlas (this service)' : d.name), h('span', {}, mb(d.bytes)))),
       disk.walBytes !== null ? h('li', {}, h('span', {}, 'Write-ahead log'), h('span', {}, mb(disk.walBytes))) : null));
     parts.push(h('p', { class: 'hint' }, 'Measured ' + new Date(disk.measuredAt).toLocaleTimeString('de-CH') + '.'));
     box.replaceChildren(...parts);
@@ -2858,7 +2858,7 @@ const JS = `'use strict';
       $('usermenu').open = false;
       // With fetch: the page's CSP form-action wouldn't let a form follow the redirect to the Person Service.
       try {
-        const res = await fetch('/auth/logout', { method: 'POST', credentials: 'same-origin', headers: { 'X-System-Scan-UI': '1' } });
+        const res = await fetch('/auth/logout', { method: 'POST', credentials: 'same-origin', headers: { 'X-Web-Stack-Atlas-UI': '1' } });
         const { location: next } = await res.json();
         location.assign(next || '/auth/signed-out');
       } catch {
@@ -3027,13 +3027,13 @@ const JS = `'use strict';
     pluginFilter = $('d-plugin').value;
     $('d-plugin').addEventListener('change', () => {
       pluginFilter = $('d-plugin').value;
-      try { localStorage.setItem('system-scan-plugin', pluginFilter); } catch {}
+      try { localStorage.setItem('web-stack-atlas-plugin', pluginFilter); } catch {}
       offset = 0;
       renderDetail();
     });
     $('d-sort').addEventListener('change', () => {
       sortBy = $('d-sort').value;
-      try { localStorage.setItem('system-scan-sort', sortBy); } catch {}
+      try { localStorage.setItem('web-stack-atlas-sort', sortBy); } catch {}
       offset = 0;
       renderDetail();
     });
@@ -3042,7 +3042,7 @@ const JS = `'use strict';
         const q = ((filter ? '&tool=' + encodeURIComponent(filter) : '') + (pluginFilter ? '&plugin=' + pluginFilter : '') + (catFilter ? '&category=' + catFilter : '') + searchQuery() + countryQuery('d-country') + langQuery('d') + sortQuery()).replace(/^&/, '?');
         const res = await api('/results.csv' + q);
         const blob = await res.blob();
-        const a = h('a', { href: URL.createObjectURL(blob), download: 'system-scan' + (filter ? '-' + filter : catFilter ? '-' + catFilter : '') + '.csv' });
+        const a = h('a', { href: URL.createObjectURL(blob), download: 'web-stack-atlas' + (filter ? '-' + filter : catFilter ? '-' + catFilter : '') + '.csv' });
         document.body.append(a);
         a.click();
         setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);

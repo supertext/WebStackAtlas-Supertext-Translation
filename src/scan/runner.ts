@@ -60,7 +60,7 @@ export class Runner {
       if (job.status === 'running' || job.status === 'enriching') {
         job.status = 'queued';
         await this.deps.store.saveJob(job);
-        this.deps.activity?.info('system-scan', `"${job.name}" continues after the restart, from ${n(job.checkpoint)} of ${n(job.total)} domains.`);
+        this.deps.activity?.info('web-stack-atlas', `"${job.name}" continues after the restart, from ${n(job.checkpoint)} of ${n(job.total)} domains.`);
       }
     }
     this.kick();
@@ -109,7 +109,7 @@ export class Runner {
         job.error = error instanceof Error ? error.message.slice(0, 300) : 'The job failed.';
         job.finishedAt = new Date().toISOString();
         await this.deps.store.saveJob(job).catch(() => undefined);
-        this.deps.activity?.error('system-scan', `"${job.name}" failed after ${n(job.processed)} of ${n(job.total)} domains: ${job.error}`);
+        this.deps.activity?.error('web-stack-atlas', `"${job.name}" failed after ${n(job.processed)} of ${n(job.total)} domains: ${job.error}`);
       } finally {
         this.running = null;
       }
@@ -154,7 +154,7 @@ export class Runner {
         await store.clearResult(domain);
       }
       await store.markScanned(SINGLE_SCAN, [{ domain, tools }]);
-      this.deps.activity?.info('system-scan', `${domain} scanned on request: ${found ? tools.filter((t) => !CONTEXT_TOOLS.has(t)).length + ' integrations found' : 'nothing found'}.`);
+      this.deps.activity?.info('web-stack-atlas', `${domain} scanned on request: ${found ? tools.filter((t) => !CONTEXT_TOOLS.has(t)).length + ' integrations found' : 'nothing found'}.`);
       return { tools, found };
     } finally {
       this.singles--;
@@ -205,9 +205,9 @@ export class Runner {
   async checkMarks(job: Job, before: number | null) {
     const result = await this.deps.store.markJobScanned(job.id, before).catch(() => null);
     if (!result) {
-      this.deps.activity?.warn('system-scan', `"${job.name}": could not check which scanned domains are recorded; the Scanned figure may be low.`);
+      this.deps.activity?.warn('web-stack-atlas', `"${job.name}": could not check which scanned domains are recorded; the Scanned figure may be low.`);
     } else if (result.repaired) {
-      this.deps.activity?.warn('system-scan', `"${job.name}": ${n(result.repaired)} of ${n(result.picked)} scanned domains weren't recorded as scanned (a database write had failed); recorded them now.`);
+      this.deps.activity?.warn('web-stack-atlas', `"${job.name}": ${n(result.repaired)} of ${n(result.picked)} scanned domains weren't recorded as scanned (a database write had failed); recorded them now.`);
     }
     return result;
   }
@@ -216,7 +216,7 @@ export class Runner {
     if (this.control === 'run') return false;
     job.status = this.control === 'pause' ? 'paused' : 'cancelled';
     if (job.status === 'cancelled') job.finishedAt = new Date().toISOString();
-    this.deps.activity?.info('system-scan', `"${job.name}" ${job.status} at ${n(job.processed)} of ${n(job.total)} domains.`);
+    this.deps.activity?.info('web-stack-atlas', `"${job.name}" ${job.status} at ${n(job.processed)} of ${n(job.total)} domains.`);
     return true;
   }
 
@@ -227,19 +227,19 @@ export class Runner {
     if (job.pickAtStart && !job.startedAt && job.checkpoint === 0 && job.listId === 'all' && job.filter) {
       const total = await store.materialize(job.id, 'all', job.pick, job.limit, job.filter);
       if (total !== job.total) {
-        this.deps.activity?.info('system-scan', `"${job.name}" chose its domains when it started: ${n(total)} instead of ${n(job.total)} when it was queued.`);
+        this.deps.activity?.info('web-stack-atlas', `"${job.name}" chose its domains when it started: ${n(total)} instead of ${n(job.total)} when it was queued.`);
         job.total = total;
       }
       if (!total) {
         job.status = 'done';
         job.startedAt = job.finishedAt = new Date().toISOString();
         await store.saveJob(job);
-        this.deps.activity?.info('system-scan', `"${job.name}": no domain matches its choice any more; nothing to scan.`);
+        this.deps.activity?.info('web-stack-atlas', `"${job.name}": no domain matches its choice any more; nothing to scan.`);
         return;
       }
     }
     job.status = job.checkpoint >= job.total && job.enrich ? 'enriching' : 'running';
-    if (!job.startedAt) this.deps.activity?.info('system-scan', `"${job.name}" started: ${n(job.total)} domains.`);
+    if (!job.startedAt) this.deps.activity?.info('web-stack-atlas', `"${job.name}" started: ${n(job.total)} domains.`);
     job.startedAt ??= new Date().toISOString();
     job.error = null;
     await store.saveJob(job);
@@ -252,7 +252,7 @@ export class Runner {
       await this.checkMarks(job, null);
       if (job.enrich) {
         job.status = 'enriching';
-        this.deps.activity?.info('system-scan', `"${job.name}": all ${n(job.total)} domains scanned (${n(job.matches)} sites found), now adding company data.`);
+        this.deps.activity?.info('web-stack-atlas', `"${job.name}": all ${n(job.total)} domains scanned (${n(job.matches)} sites found), now adding company data.`);
       }
     }
     if (job.status === 'enriching') {
@@ -262,7 +262,7 @@ export class Runner {
     job.status = 'done';
     job.finishedAt = new Date().toISOString();
     await store.saveJob(job);
-    this.deps.activity?.info('system-scan', `"${job.name}" done: ${n(job.matches)} sites found in ${n(job.processed)} domains${job.errors ? `, ${n(job.errors)} errors` : ''}${job.enrich ? `, company data for ${n(job.companies)}` : ''}.`);
+    this.deps.activity?.info('web-stack-atlas', `"${job.name}" done: ${n(job.matches)} sites found in ${n(job.processed)} domains${job.errors ? `, ${n(job.errors)} errors` : ''}${job.enrich ? `, company data for ${n(job.companies)}` : ''}.`);
   }
 
   /** Scans from the checkpoint to the end. False when paused or cancelled. */
@@ -292,7 +292,7 @@ export class Runner {
         scanned = flush.concat(scanned);
         if (!markWarned) {
           markWarned = true;
-          this.deps.activity?.warn('system-scan', `"${job.name}": could not record ${n(flush.length)} scanned domains in the database; trying again with the next ones.`);
+          this.deps.activity?.warn('web-stack-atlas', `"${job.name}": could not record ${n(flush.length)} scanned domains in the database; trying again with the next ones.`);
         }
       }
       const secs = (Date.now() - rateMark.at) / 1000;
@@ -342,7 +342,7 @@ export class Runner {
             }
           } catch (err) {
             job.errors++;
-            if (err instanceof TooSlow) this.deps.activity?.warn('system-scan', `"${job.name}": skipped ${item.domain}, ${err.message}.`);
+            if (err instanceof TooSlow) this.deps.activity?.warn('web-stack-atlas', `"${job.name}": skipped ${item.domain}, ${err.message}.`);
           }
           job.processed++;
           done.add(item.idx);

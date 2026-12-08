@@ -1,4 +1,4 @@
-# Supertext Website System Scan (runs on Railway, service Website-System-Scan).
+# Web Stack Atlas (runs on Railway, service Web-Stack-Atlas).
 FROM node:22-alpine
 
 WORKDIR /app

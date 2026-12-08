@@ -34,8 +34,8 @@ const count = async (url: string, table: string) => {
 
 describe.skipIf(!base)('import from the Agent Toolbox', () => {
   it('copies every scan table and the access list once, in one go', async () => {
-    const sourceUrl = await fresh('system_scan_import_source');
-    const targetUrl = await fresh('system_scan_import_target');
+    const sourceUrl = await fresh('web_stack_atlas_import_source');
+    const targetUrl = await fresh('web_stack_atlas_import_target');
 
     // The Toolbox's database: the same scan tables, its access list under its old name.
     const source = new PostgresScanStore(sourceUrl);
@@ -82,8 +82,8 @@ describe.skipIf(!base)('import from the Agent Toolbox', () => {
   });
 
   it('leaves this database empty when the copy fails part-way', async () => {
-    const sourceUrl = await fresh('system_scan_import_source2');
-    const targetUrl = await fresh('system_scan_import_target2');
+    const sourceUrl = await fresh('web_stack_atlas_import_source2');
+    const targetUrl = await fresh('web_stack_atlas_import_target2');
     const source = new PostgresScanStore(sourceUrl);
     await source.migrate();
     await source.mergeDomains('tranco', [{ rank: 1, domain: 'kunde.ch', info: {} }]);
@@ -102,5 +102,38 @@ describe.skipIf(!base)('import from the Agent Toolbox', () => {
     await c.end();
     await expect(importFromToolbox(sourceUrl, targetUrl)).rejects.toThrow('scan_hosts: Postgres 23502 (column must_have)');
     expect(await count(targetUrl, 'scan_domains')).toBe(0);
+  });
+});
+
+describe.skipIf(!base)('rename of the database to Web Stack Atlas', () => {
+  it('renames the legacy database once, with its data, and drops its other connections', async () => {
+    const legacyUrl = await fresh('wsa_legacy_test');
+    const target = named('wsa_renamed_test');
+    const admin = new pg.Client({ connectionString: named('postgres') });
+    await admin.connect();
+    await admin.query('DROP DATABASE IF EXISTS "wsa_renamed_test" WITH (FORCE)');
+    await admin.end();
+    const old = new pg.Client({ connectionString: legacyUrl });
+    await old.connect();
+    old.on('error', () => undefined);
+    await old.query('CREATE TABLE marker (v TEXT)');
+    await old.query("INSERT INTO marker VALUES ('kept')");
+    // An open connection, like the previous deployment's.
+    expect(await ensureDatabase(target, 'wsa_legacy_test')).toBe(target);
+    await old.end().catch(() => undefined);
+    const c = new pg.Client({ connectionString: target });
+    await c.connect();
+    expect((await c.query('SELECT v FROM marker')).rows).toEqual([{ v: 'kept' }]);
+    await c.end();
+    // Second start: nothing to do.
+    expect(await ensureDatabase(target, 'wsa_legacy_test')).toBe(target);
+  });
+
+  it('creates a new database when there is no legacy one', async () => {
+    const admin = new pg.Client({ connectionString: named('postgres') });
+    await admin.connect();
+    await admin.query('DROP DATABASE IF EXISTS "wsa_new_test" WITH (FORCE)');
+    await admin.end();
+    expect(await ensureDatabase(named('wsa_new_test'), 'wsa_absent_test')).toBe(named('wsa_new_test'));
   });
 });

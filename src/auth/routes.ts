@@ -26,10 +26,10 @@ import {
  *   POST /auth/logout     ends the session here and at the Person Service
  *   GET  /auth/signed-out public: where the Person Service sends people after signing out
  * The page's data comes from /ui/<tool>/api/*, which needs the session cookie and the
- * X-System-Scan-UI header (see requireUiSession).
+ * X-Web-Stack-Atlas-UI header (see requireUiSession).
  */
 
-export const UI_HEADER = 'x-system-scan-ui';
+export const UI_HEADER = 'x-web-stack-atlas-ui';
 
 const MESSAGES: Record<string, string> = {
   denied: 'Your Supertext account isn’t allowed to use Web Stack Atlas. Ask an administrator for access.',

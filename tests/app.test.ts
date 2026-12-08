@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
-import { createSystemScan } from '../src/scan/index.js';
+import { createWebStackAtlas } from '../src/scan/index.js';
 import { MemoryScanStore } from '../src/scan/store.js';
 import { API, AUTH, testConfig, uiHeaders } from './helpers.js';
 
-const app = (log?: (line: string) => void) => createApp({ config: testConfig(), scan: createSystemScan({ store: new MemoryScanStore() }), log });
+const app = (log?: (line: string) => void) => createApp({ config: testConfig(), scan: createWebStackAtlas({ store: new MemoryScanStore() }), log });
 
 describe('service', () => {
   it('serves /health and the public page without signing in', async () => {
@@ -15,12 +15,15 @@ describe('service', () => {
     expect(await health.json()).toMatchObject({ status: 'ok' });
     const root = await a.request('/');
     expect(root.status).toBe(200);
-    expect(await root.text()).toContain('href="/auth/login?next=/ui/system-scan"');
+    expect(await root.text()).toContain('href="/auth/login?next=/ui/web-stack-atlas"');
+    const legacy = await a.request('/ui/system-scan');
+    expect(legacy.status).toBe(301);
+    expect(legacy.headers.get('location')).toBe('/ui/web-stack-atlas');
   });
 
   it('has no token API and no MCP endpoint', async () => {
     const a = app();
-    for (const path of ['/v1/tools', '/v1/system-scan/settings', '/v1/stack-scan/jobs', '/mcp']) {
+    for (const path of ['/v1/tools', '/v1/web-stack-atlas/settings', '/v1/stack-scan/jobs', '/mcp']) {
       const r = await a.request(path, { headers: { Authorization: 'Bearer anything-at-all-0123456789abcdef' } });
       expect(r.status).toBe(404);
       expect(((await r.json()) as { error: { code: string } }).error.code).toBe('not_found');
@@ -31,10 +34,10 @@ describe('service', () => {
     const a = app();
     expect((await a.request(`${API}/settings`, { headers: AUTH })).status).toBe(200);
     expect((await a.request(`${API}/settings`)).status).toBe(403);
-    expect((await a.request(`${API}/settings`, { headers: { 'X-System-Scan-UI': '1' } })).status).toBe(401);
+    expect((await a.request(`${API}/settings`, { headers: { 'X-Web-Stack-Atlas-UI': '1' } })).status).toBe(401);
     expect((await a.request(`${API}/settings`, { headers: { ...AUTH, Origin: 'https://evil.example' } })).status).toBe(403);
     // A session signed with another secret doesn't count.
-    const other = createApp({ config: testConfig({ SESSION_SECRET: 'another-secret-0123456789abcdefghijklmnopqrstuv' }), scan: createSystemScan({ store: new MemoryScanStore() }) });
+    const other = createApp({ config: testConfig({ SESSION_SECRET: 'another-secret-0123456789abcdefghijklmnopqrstuv' }), scan: createWebStackAtlas({ store: new MemoryScanStore() }) });
     expect((await other.request(`${API}/settings`, { headers: AUTH })).status).toBe(401);
     // Looking is for everyone signed in; changing needs the SuperAdmin role.
     const viewer = uiHeaders({ superAdmin: false });
@@ -49,7 +52,7 @@ describe('service', () => {
     const a = app((l) => lines.push(l));
     await a.request(`${API}/results?q=secret-looking-query`, { headers: AUTH });
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toMatch(/^GET \/ui\/system-scan\/api\/results \d{3} \d+ms$/);
+    expect(lines[0]).toMatch(/^GET \/ui\/web-stack-atlas\/api\/results \d{3} \d+ms$/);
     expect(lines.join('\n')).not.toContain('secret-looking-query');
   });
 

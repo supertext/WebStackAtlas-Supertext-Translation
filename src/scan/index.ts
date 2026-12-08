@@ -23,10 +23,10 @@ import { uiRoutes } from './ui.js';
  * Web Stack Atlas: finds websites that run a tool Supertext integrates with (CMS, shop,
  * PIM, Mailchimp, HubSpot), from DNS, the homepage and a few subdomains, and adds company
  * data from Zefix. Batches (top or random N of a list) and runs over everything are background jobs
- * that survive a redeploy. Routes: docs/DEVELOPER.md → API; page at /ui/system-scan.
+ * that survive a redeploy. Routes: docs/DEVELOPER.md → API; page at /ui/web-stack-atlas.
  */
 
-export interface SystemScanOptions {
+export interface WebStackAtlasOptions {
   /** Tests: a memory store, a fake DNS and a fake website fetcher. */
   store?: ScanStore;
   dns?: Dns;
@@ -39,7 +39,7 @@ export interface SystemScanOptions {
 
 export const TRIAL_MAX = 50_000;
 
-export function createSystemScan(options: SystemScanOptions = {}): Tool {
+export function createWebStackAtlas(options: WebStackAtlasOptions = {}): Tool {
   const states = new WeakMap<ToolContext, State>();
   const state = (ctx: ToolContext) => {
     let s = states.get(ctx);
@@ -47,8 +47,8 @@ export function createSystemScan(options: SystemScanOptions = {}): Tool {
     return s;
   };
   return {
-    name: 'system-scan',
-    description: 'Finds Swiss websites running a CMS, shop, PIM, Mailchimp or HubSpot that Supertext integrates with (batches or everything, GUI at /ui/system-scan).',
+    name: 'web-stack-atlas',
+    description: 'Finds Swiss websites running a CMS, shop, PIM, Mailchimp or HubSpot that Supertext integrates with (batches or everything, GUI at /ui/web-stack-atlas).',
     api: (ctx) => state(ctx).api,
     public: (ctx) => state(ctx).publicApi,
     ui: () => uiRoutes(),
@@ -60,7 +60,7 @@ export function createSystemScan(options: SystemScanOptions = {}): Tool {
         if (list.refresh?.running) {
           list.refresh = { ...list.refresh, running: false, error: 'Interrupted by a restart of the service. Download it again.' };
           await s.store.saveList(list);
-          ctx.activity.warn('system-scan', `${list.name}: the download was interrupted by a restart of the service (${list.refresh.read.toLocaleString('de-CH')} lines read). Start it again.`);
+          ctx.activity.warn('web-stack-atlas', `${list.name}: the download was interrupted by a restart of the service (${list.refresh.read.toLocaleString('de-CH')} lines read). Start it again.`);
         }
       }
       // What an interrupted import left half-loaded only takes up space (nothing is loading at start-up).
@@ -70,27 +70,27 @@ export function createSystemScan(options: SystemScanOptions = {}): Tool {
       await s.runner.resume();
       // Which integrations have a plugin: now, then once a day (one replica: the timer is in memory).
       const readPlugins = async () => {
-        if (!(await s.plugins.refresh())) ctx.activity.warn('system-scan', 'Could not read integrations.supertext.com; the plugin filter uses the last known list.');
+        if (!(await s.plugins.refresh())) ctx.activity.warn('web-stack-atlas', 'Could not read integrations.supertext.com; the plugin filter uses the last known list.');
         // The lead scores depend on the plugin list: score the stored results again (only changed rows are written).
         try {
           const changed = await s.store.rescore();
-          if (changed) ctx.activity.info('system-scan', `Lead scores updated for ${changed.toLocaleString('de-CH')} sites.`);
+          if (changed) ctx.activity.info('web-stack-atlas', `Lead scores updated for ${changed.toLocaleString('de-CH')} sites.`);
         } catch {
-          ctx.activity.warn('system-scan', 'Could not update the lead scores; they are updated again with the next plugin check.');
+          ctx.activity.warn('web-stack-atlas', 'Could not update the lead scores; they are updated again with the next plugin check.');
         }
       };
       void readPlugins();
       setInterval(() => void readPlugins(), 24 * 60 * 60 * 1000).unref();
       // The place of each domain within its country (new domains since the last import, the first time all).
       void s.store.rankCountries().then(
-        (n) => { if (n) ctx.activity.info('system-scan', `Ranking per country updated for ${n.toLocaleString('de-CH')} domains.`); },
-        () => ctx.activity.warn('system-scan', 'Could not update the ranking per country; the Reports\' "each country\'s top N" may miss new domains.'),
+        (n) => { if (n) ctx.activity.info('web-stack-atlas', `Ranking per country updated for ${n.toLocaleString('de-CH')} domains.`); },
+        () => ctx.activity.warn('web-stack-atlas', 'Could not update the ranking per country; the Reports\' "each country\'s top N" may miss new domains.'),
       );
     },
   };
 }
 
-export const systemScan = createSystemScan();
+export const webStackAtlas = createWebStackAtlas();
 
 interface State {
   api: Hono;
@@ -103,7 +103,7 @@ interface State {
   pruneRuns: (keep?: string) => Promise<void>;
 }
 
-function build(ctx: ToolContext, options: SystemScanOptions): State {
+function build(ctx: ToolContext, options: WebStackAtlasOptions): State {
   const settings = ctx.config.scan;
   const store = options.store ?? (ctx.config.databaseUrl ? new PostgresScanStore(ctx.config.databaseUrl) : new MemoryScanStore());
   const ready = store.migrate();
@@ -211,7 +211,7 @@ function build(ctx: ToolContext, options: SystemScanOptions): State {
     for (const j of all) {
       if (j.id === keepId || active.has(j.status)) continue;
       await store.deleteJob(j.id);
-      ctx.activity.info('system-scan', `Run "${j.name}" removed: a newer run replaces it (its results stay with the domains).`);
+      ctx.activity.info('web-stack-atlas', `Run "${j.name}" removed: a newer run replaces it (its results stay with the domains).`);
     }
   }
 
@@ -332,7 +332,7 @@ function build(ctx: ToolContext, options: SystemScanOptions): State {
     refreshing.add(kind);
     // Common Crawl is a 2.2 GB stream: never inside the request (Railway closes long requests).
     refreshBuiltIn(kind, store, { settings, fetch: ctx.fetch, activity: ctx.activity, disk: ctx.disk })
-      .catch((error: unknown) => ctx.activity.error('system-scan', `${kind}: the download could not start (${error instanceof Error ? error.message.slice(0, 200) : 'error'}).`))
+      .catch((error: unknown) => ctx.activity.error('web-stack-atlas', `${kind}: the download could not start (${error instanceof Error ? error.message.slice(0, 200) : 'error'}).`))
       .finally(() => refreshing.delete(kind));
     await new Promise((r) => setTimeout(r, 50));
     return c.json({ list: await store.list(kind) }, 202);
@@ -346,12 +346,12 @@ function build(ctx: ToolContext, options: SystemScanOptions): State {
       try {
         await ctx.disk.check();
       } catch (error) {
-        ctx.activity.error('system-scan', `Upload "${name}" refused: ${(error as Error).message}`);
+        ctx.activity.error('web-stack-atlas', `Upload "${name}" refused: ${(error as Error).message}`);
         throw new ToolError(507, 'disk_full', (error as Error).message);
       }
     }
     const list = await saveUpload(store, `upload-${randomToken(6).toLowerCase().replace(/[^a-z0-9]/g, '')}`, name, text);
-    ctx.activity.info('system-scan', `List "${name}" uploaded: ${list.count.toLocaleString('de-CH')} domains.`);
+    ctx.activity.info('web-stack-atlas', `List "${name}" uploaded: ${list.count.toLocaleString('de-CH')} domains.`);
     return c.json({ list }, 201);
   });
 
@@ -360,7 +360,7 @@ function build(ctx: ToolContext, options: SystemScanOptions): State {
     if (!list) throw new ToolError(404, 'not_found', 'No such list.');
     if (list.kind !== 'upload') throw new ToolError(409, 'built_in_list', 'Built-in lists are refreshed, not deleted.');
     await store.deleteList(list.id);
-    ctx.activity.info('system-scan', `List "${list.name}" deleted.`);
+    ctx.activity.info('web-stack-atlas', `List "${list.name}" deleted.`);
     return c.json({ deleted: list.id });
   });
 
@@ -484,7 +484,7 @@ function build(ctx: ToolContext, options: SystemScanOptions): State {
     const job = await findJob(c.req.param('id'));
     if (runner.current?.id === job.id) throw new ToolError(409, 'job_running', 'Pause or cancel the job first.');
     await store.deleteJob(job.id);
-    ctx.activity.info('system-scan', `Scan "${job.name}" deleted.`);
+    ctx.activity.info('web-stack-atlas', `Scan "${job.name}" deleted.`);
     return c.json({ deleted: job.id });
   });
 
@@ -591,7 +591,7 @@ function build(ctx: ToolContext, options: SystemScanOptions): State {
     const added = countries.filter((t) => !before.countries.includes(t));
     const removed = before.countries.filter((t) => !countries.includes(t));
     const names = (l: string[]) => l.map((t) => COUNTRY_NAME.get(t) ?? t).join(', ');
-    ctx.activity.info('system-scan', `Countries changed${added.length ? `; added ${names(added)}` : ''}${removed.length ? `; removed ${names(removed)}` : ''}; ${per.toLocaleString('de-CH')} Common Crawl domains per country outside Switzerland. The next list update applies it.`);
+    ctx.activity.info('web-stack-atlas', `Countries changed${added.length ? `; added ${names(added)}` : ''}${removed.length ? `; removed ${names(removed)}` : ''}; ${per.toLocaleString('de-CH')} Common Crawl domains per country outside Switzerland. The next list update applies it.`);
     return c.json(await countriesView());
   });
   api.get('/results.csv', (c) => resultsCsv(c, null));

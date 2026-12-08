@@ -1,7 +1,7 @@
 {
-  "name": "website-system-scan",
+  "name": "web-stack-atlas",
   "version": "0.1.0",
-  "description": "Supertext Website System Scan: finds websites that run a CMS, shop, PIM or other system Supertext integrates with, and who builds them. Internal service with a browser page.",
+  "description": "Web Stack Atlas: finds websites that run a CMS, shop, PIM or other system Supertext integrates with, and who builds them. Internal service with a browser page.",
   "private": true,
   "license": "UNLICENSED",
   "type": "module",

@@ -65,7 +65,7 @@ export function guardedLookup(allowPrivate: boolean) {
   };
 }
 
-const UA = 'Mozilla/5.0 (compatible; SupertextSystemScan/1.0; +https://www.supertext.com)';
+const UA = 'Mozilla/5.0 (compatible; WebStackAtlas/1.0; +https://www.supertext.com)';
 
 export function siteFetcher(
   settings: { httpTimeoutMs: number; allowPrivateAddresses: boolean; sitesBaseForTests?: string },

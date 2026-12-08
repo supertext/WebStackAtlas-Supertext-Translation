@@ -7,7 +7,7 @@ import { ensureDatabase } from '../src/store/database.js';
 import { agencyInPage, findAgency, registrable } from '../src/scan/agency.js';
 import { emptyRow, type Row } from '../src/scan/detect.js';
 import { Evidence, matchCname, matchPage, signalsFor, type Page } from '../src/scan/fingerprints.js';
-import { createSystemScan } from '../src/scan/index.js';
+import { createWebStackAtlas } from '../src/scan/index.js';
 import { applyLead, leadScore } from '../src/scan/lead.js';
 import { SNAPSHOT, type PluginStatus } from '../src/scan/plugins.js';
 import { MemoryScanStore, PostgresScanStore, type ScanStore } from '../src/scan/store.js';
@@ -100,7 +100,7 @@ async function fill(store: ScanStore) {
 
 function app(store: ScanStore) {
   const config = testConfig({ PUBLIC_URL: 'https://scan.example' });
-  const a = createApp({ config, scan: createSystemScan({ store }), activity: new Activity({ console: false }) });
+  const a = createApp({ config, scan: createWebStackAtlas({ store }), activity: new Activity({ console: false }) });
   const get = async (path: string) => {
     const res = await a.request(path, { headers: AUTH });
     return { status: res.status, body: (await res.json()) as any };

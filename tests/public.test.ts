@@ -4,7 +4,7 @@ import { AccessList } from '../src/access.js';
 import { createApp } from '../src/app.js';
 import { address, sendgridMailer } from '../src/mail.js';
 import { AccessRequests, parseRequest } from '../src/requests.js';
-import { createSystemScan } from '../src/scan/index.js';
+import { createWebStackAtlas } from '../src/scan/index.js';
 import type { SiteFetcher } from '../src/scan/http.js';
 import { HourlyLimit } from '../src/scan/public.js';
 import { MemoryScanStore } from '../src/scan/store.js';
@@ -12,7 +12,7 @@ import { startScanStandIn, type ScanStandIn } from './standin/scan.js';
 import { API, AUTH, testConfig, uiHeaders } from './helpers.js';
 
 const ORIGIN = 'https://www.webstackatlas.example';
-const PUBLIC = { 'Content-Type': 'application/json', 'X-System-Scan-Public': '1', Origin: ORIGIN };
+const PUBLIC = { 'Content-Type': 'application/json', 'X-Web-Stack-Atlas-Public': '1', Origin: ORIGIN };
 
 const page = (html: string, url: string) => ({ html, url, status: 200, headers: {}, cookies: [] });
 const SITES: Record<string, ReturnType<typeof page>> = {
@@ -44,7 +44,7 @@ async function rig(env: Record<string, string> = {}) {
   const activity = new Activity({ console: false });
   const access = new AccessList();
   const requests = new AccessRequests();
-  const app = createApp({ config, scan: createSystemScan({ store, fetchSite: fakeSites, saveEveryMs: 0, retryWaitsMs: [1, 1] }), activity, access, requests });
+  const app = createApp({ config, scan: createWebStackAtlas({ store, fetchSite: fakeSites, saveEveryMs: 0, retryWaitsMs: [1, 1] }), activity, access, requests });
   const pub = (path: string, body: unknown, headers: Record<string, string> = PUBLIC) =>
     Promise.resolve(app.request('/public/api' + path, { method: 'POST', headers, body: JSON.stringify(body) }));
   const admin = (path: string, body?: unknown, headers: Record<string, string> = AUTH) =>
@@ -95,7 +95,7 @@ describe('public page', () => {
     const { Origin: _o, ...noOrigin } = PUBLIC;
     expect((await r.pub('/scan', { url: 'wp.ch' }, noOrigin)).status).toBe(403);
     // The page's own API stays closed without a session.
-    expect((await r.app.request(API + '/access/requests', { headers: { 'X-System-Scan-UI': '1' } })).status).toBe(401);
+    expect((await r.app.request(API + '/access/requests', { headers: { 'X-Web-Stack-Atlas-UI': '1' } })).status).toBe(401);
   });
 
   it('scans a website it does not know without storing it', async () => {
@@ -153,7 +153,7 @@ describe('public page', () => {
       from: { email: 'scan@webstackatlas.example', name: 'Web Stack Atlas' },
       reply_to: { email: 'grace@example.com' },
     });
-    expect(String((mail.body.content as { value: string }[])[0].value)).toContain(`${ORIGIN}/ui/system-scan#access`);
+    expect(String((mail.body.content as { value: string }[])[0].value)).toContain(`${ORIGIN}/ui/web-stack-atlas#access`);
     // No personal data in the activity log.
     const log = JSON.stringify(await r.activity.recent({}));
     expect(log).not.toContain('Grace');

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { Activity } from '../src/activity.js';
 import { createApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
-import { createSystemScan } from '../src/scan/index.js';
+import { createWebStackAtlas } from '../src/scan/index.js';
 import { MemoryScanStore } from '../src/scan/store.js';
 import { API, AUTH, testConfig } from './helpers.js';
 import { declaredIcons, faviconService, imageType } from '../src/scan/favicon.js';
@@ -100,7 +100,7 @@ describe('site icons', () => {
     const SVG = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
     const fetchSite: SiteFetcher = async () => null;
     const iconFetch: SiteFetcher = async (url) => (url === 'https://icon.ch/favicon.ico' ? page(url, { bytes: SVG }) : null);
-    const app = createApp({ config, scan: createSystemScan({ store, fetchSite, iconFetch }), activity: new Activity({ console: false }) });
+    const app = createApp({ config, scan: createWebStackAtlas({ store, fetchSite, iconFetch }), activity: new Activity({ console: false }) });
     const get = (q: string) => app.request(`${API}/favicon${q}`, { headers: AUTH });
     const res = await get('?domain=icon.ch');
     expect(res.status).toBe(200);
@@ -111,6 +111,6 @@ describe('site icons', () => {
     expect((await (await get('?domain=plain.ch')).json()).error.code).toBe('no_icon');
     expect((await get('?domain=elsewhere.ch')).status).toBe(404);
     expect((await get('?domain=not a domain')).status).toBe(400);
-    expect((await app.request(API + '/favicon?domain=icon.ch', { headers: { 'X-System-Scan-UI': '1' } })).status).toBe(401);
+    expect((await app.request(API + '/favicon?domain=icon.ch', { headers: { 'X-Web-Stack-Atlas-UI': '1' } })).status).toBe(401);
   });
 });

@@ -5,7 +5,7 @@ import { Activity } from '../src/activity.js';
 import { createApp } from '../src/app.js';
 import { checkIdToken, claimNames, displayName, isStaff, OidcError } from '../src/auth/oidc.js';
 import { loadConfig } from '../src/config.js';
-import { createSystemScan } from '../src/scan/index.js';
+import { createWebStackAtlas } from '../src/scan/index.js';
 import { MemoryScanStore } from '../src/scan/store.js';
 import { startOidcStandIn, type OidcStandIn } from './standin/oidc.js';
 
@@ -101,7 +101,7 @@ async function rig(auto: 'ada' | 'max' = 'ada', env: Record<string, string> = {}
   });
   const app = createApp({
     config,
-    scan: createSystemScan({ store: new MemoryScanStore() }),
+    scan: createWebStackAtlas({ store: new MemoryScanStore() }),
     access,
     activity,
   });
@@ -126,7 +126,7 @@ async function rig(auto: 'ada' | 'max' = 'ada', env: Record<string, string> = {}
     return res;
   };
   /** Runs the whole sign-in: service → Person Service (stand-in) → service. */
-  const signIn = async (next = '/ui/system-scan') => {
+  const signIn = async (next = '/ui/web-stack-atlas') => {
     const start = await request(`/auth/login?next=${encodeURIComponent(next)}`);
     expect(start.status).toBe(303);
     const authorize = start.headers.get('location') ?? '';
@@ -138,12 +138,12 @@ async function rig(auto: 'ada' | 'max' = 'ada', env: Record<string, string> = {}
   return { idp, app, jar, request, signIn, access, activity };
 }
 
-const ui = { 'X-System-Scan-UI': '1' };
+const ui = { 'X-Web-Stack-Atlas-UI': '1' };
 
 describe('Supertext sign-in', () => {
   it('signs in an Administrator with PKCE and lets the page use its API', async () => {
     const r = await rig('ada');
-    const start = await r.request('/auth/login?next=/ui/system-scan');
+    const start = await r.request('/auth/login?next=/ui/web-stack-atlas');
     const authorize = new URL(start.headers.get('location') ?? '');
     expect(authorize.origin + authorize.pathname).toBe(`${r.idp.issuer}/connect/authorize`);
     expect(authorize.searchParams.get('client_id')).toBe('Supertext.PluginHealth.Admin.UI');
@@ -154,8 +154,8 @@ describe('Supertext sign-in', () => {
 
     const done = await r.signIn();
     expect(done.status).toBe(303);
-    expect(done.headers.get('location')).toBe(`${PUBLIC}/ui/system-scan`);
-    const sessionCookie = done.headers.getSetCookie().find((c) => c.startsWith('system_scan_session='));
+    expect(done.headers.get('location')).toBe(`${PUBLIC}/ui/web-stack-atlas`);
+    const sessionCookie = done.headers.getSetCookie().find((c) => c.startsWith('web_stack_atlas_session='));
     expect(sessionCookie).toMatch(/HttpOnly/i);
     expect(sessionCookie).toMatch(/Secure/i);
     expect(sessionCookie).toMatch(/SameSite=Lax/i);
@@ -166,50 +166,50 @@ describe('Supertext sign-in', () => {
 
     const status = await (await r.request('/auth/status')).json();
     expect(status).toMatchObject({ mode: 'oidc', user: { name: 'Ada Muster', email: 'ada.muster@example.com' } });
-    expect((await r.request('/ui/system-scan/api/settings', { headers: ui })).status).toBe(200);
+    expect((await r.request('/ui/web-stack-atlas/api/settings', { headers: ui })).status).toBe(200);
     // The activity log comes through the page API too (session + header).
-    expect((await r.request('/ui/system-scan/api/activity', { headers: ui })).status).toBe(200);
-    expect((await r.request('/ui/system-scan/api/activity')).status).toBe(403);
+    expect((await r.request('/ui/web-stack-atlas/api/activity', { headers: ui })).status).toBe(200);
+    expect((await r.request('/ui/web-stack-atlas/api/activity')).status).toBe(403);
     // Without the page's header or from another origin: no.
-    expect((await r.request('/ui/system-scan/api/settings')).status).toBe(403);
-    expect((await r.request('/ui/system-scan/api/settings', { headers: { ...ui, Origin: 'https://evil.example' } })).status).toBe(403);
+    expect((await r.request('/ui/web-stack-atlas/api/settings')).status).toBe(403);
+    expect((await r.request('/ui/web-stack-atlas/api/settings', { headers: { ...ui, Origin: 'https://evil.example' } })).status).toBe(403);
     // The page's own POSTs carry its origin (referrer policy same-origin, not no-referrer: that sends "Origin: null").
-    const page = await r.request('/ui/system-scan');
+    const page = await r.request('/ui/web-stack-atlas');
     expect(page.headers.get('referrer-policy')).toBe('same-origin');
     // Ada (Administrator) looks; changing anything needs the SuperAdmin role.
-    const startScan = () => r.request('/ui/system-scan/api/jobs', { method: 'POST', headers: { ...ui, Origin: PUBLIC, 'Content-Type': 'application/json' }, body: JSON.stringify({ list: 'tranco', trial: 1 }) });
+    const startScan = () => r.request('/ui/web-stack-atlas/api/jobs', { method: 'POST', headers: { ...ui, Origin: PUBLIC, 'Content-Type': 'application/json' }, body: JSON.stringify({ list: 'tranco', trial: 1 }) });
     const refused = await startScan();
     expect(refused.status).toBe(403);
     expect((await refused.json()).error.code).toBe('superadmin_only');
-    expect((await r.request('/ui/system-scan/api/lists/tranco/refresh', { method: 'POST', headers: { ...ui, Origin: PUBLIC } })).status).toBe(403);
-    expect((await r.request('/ui/system-scan/api/jobs/x', { method: 'DELETE', headers: { ...ui, Origin: PUBLIC } })).status).toBe(403);
+    expect((await r.request('/ui/web-stack-atlas/api/lists/tranco/refresh', { method: 'POST', headers: { ...ui, Origin: PUBLIC } })).status).toBe(403);
+    expect((await r.request('/ui/web-stack-atlas/api/jobs/x', { method: 'DELETE', headers: { ...ui, Origin: PUBLIC } })).status).toBe(403);
     expect((await (await r.request('/auth/status')).json()).user).toMatchObject({ superAdmin: false, admin: false });
     // Sue (SuperAdmin, without Administrator) gets in and may change things.
     r.jar.clear();
     r.idp.auto = 'sue';
     const sue = await r.signIn();
-    expect(sue.headers.get('location')).toBe(`${PUBLIC}/ui/system-scan`);
-    const suePayload = JSON.parse(Buffer.from((sue.headers.getSetCookie().find((c) => c.startsWith('system_scan_session=')) ?? '').split('=')[1].split('.')[1], 'base64url').toString('utf8'));
+    expect(sue.headers.get('location')).toBe(`${PUBLIC}/ui/web-stack-atlas`);
+    const suePayload = JSON.parse(Buffer.from((sue.headers.getSetCookie().find((c) => c.startsWith('web_stack_atlas_session=')) ?? '').split('=')[1].split('.')[1], 'base64url').toString('utf8'));
     expect(suePayload.superAdmin).toBe(true);
     expect((await (await r.request('/auth/status')).json()).user).toMatchObject({ name: 'Sue Super', superAdmin: true });
     expect((await startScan()).status).toBe(400); // reached the tool: the list doesn't exist yet
-    expect((await r.request('/ui/system-scan/api/jobs', { method: 'POST', headers: { ...ui, Origin: 'null' } })).status).toBe(403);
+    expect((await r.request('/ui/web-stack-atlas/api/jobs', { method: 'POST', headers: { ...ui, Origin: 'null' } })).status).toBe(403);
     // There is no token API.
-    expect((await r.request('/v1/system-scan/settings')).status).toBe(404);
+    expect((await r.request('/v1/web-stack-atlas/settings')).status).toBe(404);
   });
 
   it('refuses people without the Administrator role', async () => {
     const r = await rig('max');
     const done = await r.signIn();
-    expect(done.headers.get('location')).toBe(`${PUBLIC}/ui/system-scan?signin=denied`);
-    expect(r.jar.has('system_scan_session')).toBe(false);
-    expect((await r.request('/ui/system-scan/api/settings', { headers: ui })).status).toBe(401);
-    expect((await r.request('/ui/system-scan/api/activity', { headers: ui })).status).toBe(401);
+    expect(done.headers.get('location')).toBe(`${PUBLIC}/ui/web-stack-atlas?signin=denied`);
+    expect(r.jar.has('web_stack_atlas_session')).toBe(false);
+    expect((await r.request('/ui/web-stack-atlas/api/settings', { headers: ui })).status).toBe(401);
+    expect((await r.request('/ui/web-stack-atlas/api/activity', { headers: ui })).status).toBe(401);
   });
 
   it('lets in an allowed address without the role', async () => {
     const r = await rig('max', { OIDC_ALLOWED_EMAILS: 'max.kunde@example.com' });
-    expect((await r.signIn()).headers.get('location')).toBe(`${PUBLIC}/ui/system-scan`);
+    expect((await r.signIn()).headers.get('location')).toBe(`${PUBLIC}/ui/web-stack-atlas`);
   });
 
   it('lets in people on the Access list, who can’t change it and are signed out when removed', async () => {
@@ -218,18 +218,18 @@ describe('Supertext sign-in', () => {
     // Ada (Administrator) can't see or change the list.
     await r.signIn();
     expect((await (await r.request('/auth/status')).json()).user.admin).toBe(false);
-    expect((await r.request('/ui/system-scan/api/access', { headers: ui })).status).toBe(403);
-    expect((await r.request('/ui/system-scan/api/access', { method: 'POST', headers: json, body: JSON.stringify({ entry: '@example.com' }) })).status).toBe(403);
+    expect((await r.request('/ui/web-stack-atlas/api/access', { headers: ui })).status).toBe(403);
+    expect((await r.request('/ui/web-stack-atlas/api/access', { method: 'POST', headers: json, body: JSON.stringify({ entry: '@example.com' }) })).status).toBe(403);
     // Sue (SuperAdmin) manages it.
     r.jar.clear();
     r.idp.auto = 'sue';
     await r.signIn();
     expect((await (await r.request('/auth/status')).json()).user.admin).toBe(true);
-    const listed = await r.request('/ui/system-scan/api/access', { headers: ui });
+    const listed = await r.request('/ui/web-stack-atlas/api/access', { headers: ui });
     expect(listed.status).toBe(200);
     expect(await listed.json()).toMatchObject({ entries: [], settings: { roles: ['administrator'], superAdminRoles: ['superadmin'], emails: [] }, signIn: true });
-    expect((await r.request('/ui/system-scan/api/access', { method: 'POST', headers: json, body: JSON.stringify({ entry: 'not an address' }) })).status).toBe(400);
-    const added = await r.request('/ui/system-scan/api/access', { method: 'POST', headers: json, body: JSON.stringify({ entry: ' Max.Kunde@Example.com ' }) });
+    expect((await r.request('/ui/web-stack-atlas/api/access', { method: 'POST', headers: json, body: JSON.stringify({ entry: 'not an address' }) })).status).toBe(400);
+    const added = await r.request('/ui/web-stack-atlas/api/access', { method: 'POST', headers: json, body: JSON.stringify({ entry: ' Max.Kunde@Example.com ' }) });
     expect(added.status).toBe(200);
     expect((await added.json()).entries).toMatchObject([{ entry: 'max.kunde@example.com', addedBy: 'Sue Super' }]);
     // The activity log says who changed the list, never the address.
@@ -237,25 +237,25 @@ describe('Supertext sign-in', () => {
     expect(log).toContain('Sue Super added an address to the access list');
     expect(log).not.toContain('max.kunde');
     // Without the page's header the list stays closed.
-    expect((await r.request('/ui/system-scan/api/access')).status).toBe(403);
+    expect((await r.request('/ui/web-stack-atlas/api/access')).status).toBe(403);
 
     // Max (no role) gets in through the list, uses the page, but can't see or change the list.
     r.jar.clear();
     r.idp.auto = 'max';
-    expect((await r.signIn()).headers.get('location')).toBe(`${PUBLIC}/ui/system-scan`);
+    expect((await r.signIn()).headers.get('location')).toBe(`${PUBLIC}/ui/web-stack-atlas`);
     expect((await (await r.request('/auth/status')).json()).user.admin).toBe(false);
-    expect((await r.request('/ui/system-scan/api/settings', { headers: ui })).status).toBe(200);
-    expect((await r.request('/ui/system-scan/api/access', { headers: ui })).status).toBe(403);
-    expect((await r.request('/ui/system-scan/api/access', { method: 'POST', headers: json, body: JSON.stringify({ entry: '@example.com' }) })).status).toBe(403);
+    expect((await r.request('/ui/web-stack-atlas/api/settings', { headers: ui })).status).toBe(200);
+    expect((await r.request('/ui/web-stack-atlas/api/access', { headers: ui })).status).toBe(403);
+    expect((await r.request('/ui/web-stack-atlas/api/access', { method: 'POST', headers: json, body: JSON.stringify({ entry: '@example.com' }) })).status).toBe(403);
 
     // Removing the entry ends Max's session at the next request.
     await r.access.remove('max.kunde@example.com');
-    expect((await r.request('/ui/system-scan/api/settings', { headers: ui })).status).toBe(401);
+    expect((await r.request('/ui/web-stack-atlas/api/settings', { headers: ui })).status).toBe(401);
     expect((await (await r.request('/auth/status')).json()).user).toBeNull();
     // A domain lets everyone there in.
     await r.access.add('@example.com', 'test');
     r.jar.clear();
-    expect((await r.signIn()).headers.get('location')).toBe(`${PUBLIC}/ui/system-scan`);
+    expect((await r.signIn()).headers.get('location')).toBe(`${PUBLIC}/ui/web-stack-atlas`);
   });
 
   it('only takes addresses and @domains on the Access list', () => {
@@ -278,7 +278,7 @@ describe('Supertext sign-in', () => {
     const r = await rig('ada');
     for (const next of ['https://evil.example/', '//evil.example', '/ui/../auth', '/health']) {
       r.jar.clear();
-      expect((await r.signIn(next)).headers.get('location')).toBe(`${PUBLIC}/ui/system-scan`);
+      expect((await r.signIn(next)).headers.get('location')).toBe(`${PUBLIC}/ui/web-stack-atlas`);
     }
   });
 
@@ -292,21 +292,21 @@ describe('Supertext sign-in', () => {
     expect(end.searchParams.get('post_logout_redirect_uri')).toBe(`${PUBLIC}/auth/signed-out`);
     expect(end.searchParams.get('client_id')).toBe('Supertext.PluginHealth.Admin.UI');
     expect(end.searchParams.get('id_token_hint')).toBeTruthy();
-    expect(r.jar.has('system_scan_session')).toBe(false);
-    expect((await r.request('/ui/system-scan/api/settings', { headers: ui })).status).toBe(401);
+    expect(r.jar.has('web_stack_atlas_session')).toBe(false);
+    expect((await r.request('/ui/web-stack-atlas/api/settings', { headers: ui })).status).toBe(401);
     expect((await r.request('/auth/signed-out')).status).toBe(200);
 
     // The page signs out with fetch and gets the address as JSON (its CSP blocks a form from following the redirect).
     await r.signIn();
     const viaPage = await r.request('/auth/logout', { method: 'POST', headers: { ...ui, Origin: PUBLIC } });
     expect(new URL(((await viaPage.json()) as { location: string }).location).pathname).toBe('/person/connect/endsession');
-    expect(r.jar.has('system_scan_session')).toBe(false);
+    expect(r.jar.has('web_stack_atlas_session')).toBe(false);
   });
 
   it('without sign-in settings the page API is off', async () => {
-    const app = createApp({ config: loadConfig({}), scan: createSystemScan({ store: new MemoryScanStore() }) });
+    const app = createApp({ config: loadConfig({}), scan: createWebStackAtlas({ store: new MemoryScanStore() }) });
     expect(await (await app.request('/auth/status')).json()).toMatchObject({ user: null });
-    expect((await app.request('/ui/system-scan/api/settings', { headers: ui })).status).toBe(404);
-    expect((await app.request('/auth/login')).headers.get('location')).toBe('http://localhost:8080/ui/system-scan');
+    expect((await app.request('/ui/web-stack-atlas/api/settings', { headers: ui })).status).toBe(404);
+    expect((await app.request('/auth/login')).headers.get('location')).toBe('http://localhost:8080/ui/web-stack-atlas');
   });
 });

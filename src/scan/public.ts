@@ -15,7 +15,7 @@ import type { ScanStore } from './store.js';
  * The public page's API (/public/api): aggregate statistics per country, a scan of one website on
  * request, and requests for access. No domains, companies, agencies or lead scores from the
  * database leave through here, except the stored result of the one domain a visitor asks about.
- * POSTs need the header X-System-Scan-Public: 1 and the service's own Origin (see app.ts) and are
+ * POSTs need the header X-Web-Stack-Atlas-Public: 1 and the service's own Origin (see app.ts) and are
  * rate limited per address (in memory: one replica).
  */
 
@@ -176,7 +176,7 @@ export function publicRoutes(deps: PublicDeps): Hono {
       const r = await runner.scanOnly(domain);
       if (r === 'busy') throw new ToolError(429, 'busy', 'Three websites are being scanned already; try again in a moment.');
       row = r;
-      activity.info('system-scan', `${domain} scanned from the public page (not on a list, not stored): ${publicView(domain, row, plugins).systems.length} systems found.`);
+      activity.info('web-stack-atlas', `${domain} scanned from the public page (not on a list, not stored): ${publicView(domain, row, plugins).systems.length} systems found.`);
     }
     return c.json({ ...publicView(domain, row, plugins), scannedAt: new Date().toISOString(), stored: false });
   });
@@ -214,7 +214,7 @@ export function publicRoutes(deps: PublicDeps): Hono {
           '',
           saved.message || '(no message)',
           '',
-          `Approve or reject it on the Access tab: ${config.publicUrl}/ui/system-scan#access`,
+          `Approve or reject it on the Access tab: ${config.publicUrl}/ui/web-stack-atlas#access`,
         ].join('\n'),
       });
     }

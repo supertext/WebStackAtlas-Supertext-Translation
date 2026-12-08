@@ -159,7 +159,7 @@ export async function refreshBuiltIn(kind: 'tranco' | 'commoncrawl' | 'commoncra
     if ((r.totalBytes && tenth > lastLogged.tenth && tenth < 10) || (!r.totalBytes && Date.now() - lastLogged.at > 5 * 60 * 1000)) {
       lastLogged = { at: Date.now(), tenth };
       const share = r.totalBytes ? `${tenth * 10} % (${mb(r.bytes)} of ${mb(r.totalBytes)}), ` : '';
-      activity.info('system-scan', `${name}: ${share}${fmt(read)} lines read, ${fmt(found)} ${kind === 'commoncrawl-hosts' ? 'subdomains' : 'domains'} kept so far.`);
+      activity.info('web-stack-atlas', `${name}: ${share}${fmt(read)} lines read, ${fmt(found)} ${kind === 'commoncrawl-hosts' ? 'subdomains' : 'domains'} kept so far.`);
     }
   };
   /** Counts what's kept, for the progress messages. */
@@ -174,14 +174,14 @@ export async function refreshBuiltIn(kind: 'tranco' | 'commoncrawl' | 'commoncra
     if (!res.ok || !res.body) throw new Error(`${what} answered ${res.status}.`);
     const size = Number(res.headers.get('content-length'));
     if (list.refresh) list.refresh.totalBytes = Number.isFinite(size) && size > 0 ? size : null;
-    activity.info('system-scan', `${name}: download started${list.refresh?.totalBytes ? ` (${mb(list.refresh.totalBytes)})` : ''}.`);
+    activity.info('web-stack-atlas', `${name}: download started${list.refresh?.totalBytes ? ` (${mb(list.refresh.totalBytes)})` : ''}.`);
     return res;
   };
   try {
     // Before anything else: is there room? (The volume is shared with the CMS demos.)
     if (disk) {
       const u = await disk.check();
-      if (u.share !== null) activity.info('system-scan', `${name}: database disk ${Math.round(u.share * 100)} % full before the download (${mb(u.usedBytes)} of ${mb(u.volumeBytes ?? 0)}).`);
+      if (u.share !== null) activity.info('web-stack-atlas', `${name}: database disk ${Math.round(u.share * 100)} % full before the download (${mb(u.usedBytes)} of ${mb(u.volumeBytes ?? 0)}).`);
     }
     let source: AsyncIterable<string>;
     let parse: (line: string, n: number) => ListDomain | null;
@@ -197,7 +197,7 @@ export async function refreshBuiltIn(kind: 'tranco' | 'commoncrawl' | 'commoncra
       list.count = await store.replaceHosts(diskGuard(counted(hostBatches(lines(res.body!, true, received), progress, tlds, known)), disk));
       list.refreshedAt = new Date().toISOString();
       list.refresh = null;
-      activity.info('system-scan', `${name}: done, ${fmt(list.count)} subdomains in ${duration(started)}.`);
+      activity.info('web-stack-atlas', `${name}: done, ${fmt(list.count)} subdomains in ${duration(started)}.`);
       await store.saveList(list);
       return;
     }
@@ -253,15 +253,15 @@ export async function refreshBuiltIn(kind: 'tranco' | 'commoncrawl' | 'commoncra
     }
     list.count = await store.replaceDomains(kind, intoRegistry(store, kind, diskGuard(counted(batches(source, parse, progress)), disk)));
     // Each country's ranking changed (the Reports compare each country's top N).
-    await store.rankCountries().catch(() => activity.warn('system-scan', `${name}: could not update the ranking per country; it's done again at the next start.`));
+    await store.rankCountries().catch(() => activity.warn('web-stack-atlas', `${name}: could not update the ranking per country; it's done again at the next start.`));
     list.refreshedAt = new Date().toISOString();
     list.refresh = null;
-    activity.info('system-scan', `${name}: done, ${fmt(list.count)} domains in ${duration(started)}.`);
+    activity.info('web-stack-atlas', `${name}: done, ${fmt(list.count)} domains in ${duration(started)}.`);
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Download failed.';
     const r = list.refresh;
     list.refresh = { running: false, read: r?.read ?? 0, error: message.slice(0, 300), startedAt: r?.startedAt ?? '', bytes: r?.bytes ?? 0, totalBytes: r?.totalBytes ?? null, found };
-    activity.error('system-scan', `${name}: download failed after ${duration(started)} (${fmt(r?.read ?? 0)} lines read). ${message.slice(0, 300)}`);
+    activity.error('web-stack-atlas', `${name}: download failed after ${duration(started)} (${fmt(r?.read ?? 0)} lines read). ${message.slice(0, 300)}`);
     // What a stopped import left half-loaded is removed, so it doesn't take up space.
     await store.dropStaging().catch(() => undefined);
   }

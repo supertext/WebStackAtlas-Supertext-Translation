@@ -19,7 +19,7 @@ export interface ActivityEntry {
   id: number;
   at: string;
   level: ActivityLevel;
-  /** What it's about: "system-scan" or "service". */
+  /** What it's about: "web-stack-atlas" or "service". */
   source: string;
   message: string;
 }
@@ -62,6 +62,8 @@ export class Activity {
       source TEXT NOT NULL,
       message TEXT NOT NULL
     )`);
+    // Entries from before the rename to Web Stack Atlas (8 December 2026).
+    await pool.query(`UPDATE scan_activity SET source = 'web-stack-atlas' WHERE source = 'system-scan'`);
     const { rows } = await pool.query<{ id: string; at: Date; level: ActivityLevel; source: string; message: string }>(
       `SELECT id, at, level, source, message FROM scan_activity ORDER BY id DESC LIMIT ${MEMORY_ROWS}`,
     );

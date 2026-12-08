@@ -202,7 +202,7 @@ export class OidcClient {
       ...init,
       redirect: 'manual',
       signal: AbortSignal.timeout(TIMEOUT_MS),
-      headers: { Accept: 'application/json', 'User-Agent': `Supertext-Website-System-Scan/${VERSION}`, ...(init.headers ?? {}) },
+      headers: { Accept: 'application/json', 'User-Agent': `Supertext-Web-Stack-Atlas/${VERSION}`, ...(init.headers ?? {}) },
     });
     const text = await readCapped(res);
     if (!res.ok) throw new OidcError('failed', `HTTP ${res.status} from ${new URL(url).pathname}`);

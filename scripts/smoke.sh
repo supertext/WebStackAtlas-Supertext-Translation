@@ -41,56 +41,56 @@ fail() { echo "SMOKE FAILED: $*" >&2; echo "--- app log" >&2; cat "$work/app.log
 field() { node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const v=($1)(JSON.parse(s));console.log(v===undefined?'':v)})"; }
 
 # The page: public files with a strict CSP; its API refuses everyone not signed in.
-curl -sfI "$base/ui/system-scan" | grep -qi "content-security-policy: default-src 'none'" || fail "page headers"
+curl -sfI "$base/ui/web-stack-atlas" | grep -qi "content-security-policy: default-src 'none'" || fail "page headers"
 # The public page: landing, statistics, one-site scans and access requests (own origin and header only).
 curl -sf "$base/" | grep -q 'src="/landing.js"' || fail "landing page"
 curl -sfI "$base/landing.js" | grep -qi "content-security-policy: default-src 'none'" || fail "landing headers"
 curl -sf "$base/public/api/stats" | grep -q '"depth":2000' || fail "public stats"
-pub=(-H 'Content-Type: application/json' -H 'X-System-Scan-Public: 1' -H "Origin: $base")
+pub=(-H 'Content-Type: application/json' -H 'X-Web-Stack-Atlas-Public: 1' -H "Origin: $base")
 [ "$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -H "Origin: $base" --data '{"url":"wp.ch"}' "$base/public/api/scan")" = 403 ] || fail "public scan without header"
 curl -s "${pub[@]}" --data '{"url":"https://www.wp.ch/"}' "$base/public/api/scan" | grep -q '"id":"wordpress"' || fail "public scan"
 curl -s "${pub[@]}" --data '{"name":"Grace Hopper","email":"grace.smoke@example.com","company":"Navy"}' "$base/public/api/access-request" | grep -q '"ok":true' || fail "access request"
-[ "$(curl -s -o /dev/null -H 'X-System-Scan-UI: 1' -w '%{http_code}' "$base/ui/system-scan/api/jobs")" = 401 ] || fail "page API without session"
+[ "$(curl -s -o /dev/null -H 'X-Web-Stack-Atlas-UI: 1' -w '%{http_code}' "$base/ui/web-stack-atlas/api/jobs")" = 401 ] || fail "page API without session"
 [ "$(curl -s -o /dev/null -w '%{http_code}' "$base/v1/tools")" = 404 ] || fail "no token API"
 
 # Supertext sign-in (the Person Service stand-in signs Sue in): login → Person Service → callback.
 jar="$work/cookies.txt"
-authorize=$(curl -s -o /dev/null -c "$jar" -w '%{redirect_url}' "$base/auth/login?next=/ui/system-scan")
+authorize=$(curl -s -o /dev/null -c "$jar" -w '%{redirect_url}' "$base/auth/login?next=/ui/web-stack-atlas")
 case "$authorize" in "http://127.0.0.1:$oidc_port/person/connect/authorize?"*) ;; *) fail "sign-in start: $authorize" ;; esac
 callback=$(curl -s -o /dev/null -w '%{redirect_url}' "$authorize")
 landing=$(curl -s -o /dev/null -b "$jar" -c "$jar" -w '%{redirect_url}' "$callback")
-[ "$landing" = "$base/ui/system-scan" ] || fail "sign-in callback: $landing"
+[ "$landing" = "$base/ui/web-stack-atlas" ] || fail "sign-in callback: $landing"
 curl -s -b "$jar" "$base/auth/status" | grep -q '"superAdmin":true' || fail "sign-in status"
-curl -s -b "$jar" -H 'X-System-Scan-UI: 1' "$base/ui/system-scan/api/access/requests" | grep -q '"email":"grace.smoke@example.com".*"mail":true' || fail "access requests for SuperAdmins"
+curl -s -b "$jar" -H 'X-Web-Stack-Atlas-UI: 1' "$base/ui/web-stack-atlas/api/access/requests" | grep -q '"email":"grace.smoke@example.com".*"mail":true' || fail "access requests for SuperAdmins"
 
-api() { curl -s -b "$jar" -H 'X-System-Scan-UI: 1' -H "Origin: $base" "$@"; }
-[ "$(api -o /dev/null -w '%{http_code}' "$base/ui/system-scan/api/jobs")" = 200 ] || fail "page API with session"
-[ "$(curl -s -o /dev/null -b "$jar" -w '%{http_code}' "$base/ui/system-scan/api/jobs")" = 403 ] || fail "page API without header"
+api() { curl -s -b "$jar" -H 'X-Web-Stack-Atlas-UI: 1' -H "Origin: $base" "$@"; }
+[ "$(api -o /dev/null -w '%{http_code}' "$base/ui/web-stack-atlas/api/jobs")" = 200 ] || fail "page API with session"
+[ "$(curl -s -o /dev/null -b "$jar" -w '%{http_code}' "$base/ui/web-stack-atlas/api/jobs")" = 403 ] || fail "page API without header"
 
 # A list from the Tranco stand-in.
-[ "$(api -o /dev/null -w '%{http_code}' -X POST "$base/ui/system-scan/api/lists/tranco/refresh")" = 202 ] || fail "refresh start"
+[ "$(api -o /dev/null -w '%{http_code}' -X POST "$base/ui/web-stack-atlas/api/lists/tranco/refresh")" = 202 ] || fail "refresh start"
 for _ in $(seq 100); do
-  running=$(api "$base/ui/system-scan/api/lists" | field "b=>{const l=b.lists.find(x=>x.id==='tranco');return l.refresh&&l.refresh.running?'yes':'no:'+l.count}")
+  running=$(api "$base/ui/web-stack-atlas/api/lists" | field "b=>{const l=b.lists.find(x=>x.id==='tranco');return l.refresh&&l.refresh.running?'yes':'no:'+l.count}")
   [ "$running" = yes ] || break
   sleep 0.2
 done
 [ "$running" = "no:6" ] || fail "refresh: $running"
 
 # A trial run with Zefix, then the CSV.
-job=$(api -H 'Content-Type: application/json' -X POST "$base/ui/system-scan/api/jobs" --data '{"list":"tranco","trial":6}' | field "b=>b.job.id")
+job=$(api -H 'Content-Type: application/json' -X POST "$base/ui/web-stack-atlas/api/jobs" --data '{"list":"tranco","trial":6}' | field "b=>b.job.id")
 [ -n "$job" ] || fail "trial start"
 for _ in $(seq 200); do
-  status=$(api "$base/ui/system-scan/api/jobs/$job" | field "b=>b.job.status")
+  status=$(api "$base/ui/web-stack-atlas/api/jobs/$job" | field "b=>b.job.status")
   [ "$status" = done ] && break
   sleep 0.2
 done
 [ "$status" = done ] || fail "trial: $status"
-api "$base/ui/system-scan/api/jobs/$job/results.csv" -o "$work/scan.csv"
+api "$base/ui/web-stack-atlas/api/jobs/$job/results.csv" -o "$work/scan.csv"
 for t in mailchimp wordpress shopify hubspot; do grep -q "$t" "$work/scan.csv" || fail "found no $t"; done
 grep -q "Supertext AG" "$work/scan.csv" || fail "Zefix company"
-api "$base/ui/system-scan/api/activity?source=system-scan" | grep -q "Tranco top sites: done" || fail "activity log"
-api "$base/ui/system-scan/api/activity?source=service" | grep -q "New access request (mailed)" || fail "access request mailed to the SendGrid stand-in"
-[ "$(api "$base/ui/system-scan/api/activity?level=error" | field "b=>b.entries.length")" = 0 ] || fail "activity: unexpected errors"
+api "$base/ui/web-stack-atlas/api/activity?source=web-stack-atlas" | grep -q "Tranco top sites: done" || fail "activity log"
+api "$base/ui/web-stack-atlas/api/activity?source=service" | grep -q "New access request (mailed)" || fail "access request mailed to the SendGrid stand-in"
+[ "$(api "$base/ui/web-stack-atlas/api/activity?level=error" | field "b=>b.entries.length")" = 0 ] || fail "activity: unexpected errors"
 
 # Nothing secret in the service's log.
 logs=$(cat "$work/app.log")

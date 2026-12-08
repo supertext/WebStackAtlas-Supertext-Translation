@@ -4,8 +4,8 @@ For Remy: hosting on Railway, settings, the sign-in client, and moving the data 
 
 ## Overview
 
-- One Railway service, **Website-System-Scan**, in the project *supertext-cms-demos*, built from this repository's `Dockerfile`. Every push to `main` deploys.
-- Its own database **`supertext_system_scan`** on the shared Postgres (created on first start).
+- One Railway service, **Web-Stack-Atlas**, in the project *supertext-cms-demos*, built from this repository's `Dockerfile`. Every push to `main` deploys.
+- Its own database **`supertext_web_stack_atlas`** on the shared Postgres (created on first start).
 - Staff sign in with their Supertext account (Person Service, the same client as Supertext Plugin Health). There is no token: nothing to hand out.
 - `/` is a public page: Europe-wide statistics (counts only, no domains), a check of one website, and a form to request access. Requests show up on the *Access* tab and, with SendGrid set up (step 2, *E-mail*), are mailed to you.
 - Outbound only: DNS lookups and web requests to the scanned sites, Tranco, Common Crawl, Zefix, crt.sh, integrations.supertext.com and, when set up, SendGrid.
@@ -24,7 +24,7 @@ Optional: a SendGrid API key for the access-request e-mails (`MAIL_SENDGRID_API_
 
 ## 2. Railway
 
-Service **Website-System-Scan** in *supertext-cms-demos*:
+Service **Web-Stack-Atlas** in *supertext-cms-demos*:
 
 - **Source:** the GitHub repo `supertext/Website-System-Scan`, branch `main`.
 - **Build:** Dockerfile `Dockerfile` at the repo root (set on the service; Railway ignores `railway.json`).
@@ -37,7 +37,7 @@ Service **Website-System-Scan** in *supertext-cms-demos*:
 
 | Variable | Required | Value |
 | --- | --- | --- |
-| `DATABASE_URL` | yes | `postgresql://${{Postgres.PGUSER}}:${{Postgres.PGPASSWORD}}@${{Postgres.RAILWAY_PRIVATE_DOMAIN}}:5432/supertext_system_scan` (the shared Postgres, own database, created on first start). Without it everything is in memory and lost on restart |
+| `DATABASE_URL` | yes | `postgresql://${{Postgres.PGUSER}}:${{Postgres.PGPASSWORD}}@${{Postgres.RAILWAY_PRIVATE_DOMAIN}}:5432/supertext_web_stack_atlas` (the shared Postgres, own database, created on first start; was `supertext_system_scan`, which the service renames once when it finds it). Without it everything is in memory and lost on restart |
 | `PUBLIC_URL` | yes | The service's address with `https://`, without trailing slash, e.g. `https://www.webstackatlas.com`. The Person Service sends people back to `<PUBLIC_URL>/auth/callback` |
 | `OIDC_ISSUER` | yes | The Person Service: `https://www.supertext.com/person`. https only |
 | `OIDC_CLIENT_ID` | yes | `Supertext.PluginHealth.Admin.UI`, the client Supertext Plugin Health uses (see *3. Sign-in*) |
@@ -100,7 +100,7 @@ Who may do what: everyone signed in looks at results, domains and activity and d
 
 ## 4. Moving the data from the Agent Toolbox (once)
 
-The scan's tables move from the Toolbox's database `supertext_toolbox` into `supertext_system_scan` by the service itself, at its first start, while **no run and no list download is going** in the Toolbox:
+The scan's tables move from the Toolbox's database `supertext_toolbox` into `supertext_web_stack_atlas` by the service itself, at its first start, while **no run and no list download is going** in the Toolbox:
 
 1. Set on the new service, next to the settings above:
 
@@ -118,7 +118,7 @@ The copy needs about as much free space on the Postgres volume as the scan takes
 ## Update and uninstall
 
 - **Update:** push to `main`; Railway deploys. Database changes are made on start (`CREATE TABLE IF NOT EXISTS`, `ALTER TABLE … ADD COLUMN IF NOT EXISTS`). Don't release while a run is going: it pauses and resumes from its checkpoint, but a long first ranking or migration can hold up the run's writes.
-- **Uninstall:** delete the Railway service, drop the database `supertext_system_scan`, remove the service's addresses from the Person Service client.
+- **Uninstall:** delete the Railway service, drop the database `supertext_web_stack_atlas`, remove the service's addresses from the Person Service client.
 
 ## Troubleshooting
 
@@ -132,6 +132,6 @@ The copy needs about as much free space on the Postgres volume as the scan takes
 | After *Sign out* the Person Service shows its own *logged out* page | `PostLogoutRedirectUris` doesn't contain `<address>/auth/signed-out` |
 | A download stops with *The database disk is … % full*, or an upload with `disk_full` | The Postgres volume is close to full (85 % of `DB_VOLUME_MB`). Make the volume larger (Railway → Postgres → volume → Settings), set `DB_VOLUME_MB` to the new size and start the download again |
 | Postgres crash-loops with `No space left on device` (all demos down) | The volume is full. Grow it in Railway as above; if Postgres then has no running deployment, redeploy its last deployment |
-| The page shows *Web Stack Atlas isn't answering* | The service is down or restarting. Railway → Website-System-Scan → Deployments and logs; the *Activity* tab says what happened last |
+| The page shows *Web Stack Atlas isn't answering* | The service is down or restarting. Railway → Web-Stack-Atlas → Deployments and logs; the *Activity* tab says what happened last |
 | No e-mail for access requests | The *Access* tab says whether e-mail is set up. *Activity* says *the e-mail could not be sent*: check the SendGrid key and that `MAIL_FROM` is a verified sender (step 2, *E-mail*) |
 | The Activity log says *skipped <domain>, reading the page took longer than 3 s* | That site's page made the detection slow; the domain counts as an error and the run goes on. If it happens often, report the domain |

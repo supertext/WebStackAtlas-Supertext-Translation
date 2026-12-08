@@ -5,7 +5,7 @@ import { createApp } from './app.js';
 import { loadConfig } from './config.js';
 import { AccessRequests } from './requests.js';
 import { PostgresScanStore } from './scan/store.js';
-import { ensureDatabase } from './store/database.js';
+import { DATABASE, ensureDatabase, LEGACY_DATABASE } from './store/database.js';
 import { PostgresDiskMeter } from './store/disk.js';
 import { ImportError, importFromToolbox } from './store/import.js';
 import { VERSION } from './version.js';
@@ -37,7 +37,9 @@ async function main() {
   );
 
   if (config.databaseUrl) {
-    await ensureDatabase(config.databaseUrl);
+    // The database was supertext_system_scan before the rename; it is renamed once (see store/database.ts).
+    const named = decodeURIComponent(new URL(config.databaseUrl).pathname.slice(1));
+    config.databaseUrl = await ensureDatabase(config.databaseUrl, named === DATABASE ? LEGACY_DATABASE : null);
     await activity.usePostgres(config.databaseUrl);
     if (config.importFromDatabaseUrl) await importOnce(config.databaseUrl, config.importFromDatabaseUrl, activity);
     await access.usePostgres(config.databaseUrl);

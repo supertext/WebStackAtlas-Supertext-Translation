@@ -8,11 +8,11 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
  * Changing TOOLBOX_SESSION_SECRET signs everyone out.
  */
 
-export const SESSION_COOKIE = 'system_scan_session';
+export const SESSION_COOKIE = 'web_stack_atlas_session';
 /** The pending sign-in (10 minutes, sent only to /auth). */
-export const FLOW_COOKIE = 'system_scan_oidc';
+export const FLOW_COOKIE = 'web_stack_atlas_oidc';
 /** The ID token, kept only as id_token_hint for signing out at the Person Service (sent only to /auth). */
-export const ID_TOKEN_COOKIE = 'system_scan_idt';
+export const ID_TOKEN_COOKIE = 'web_stack_atlas_idt';
 /** Browsers drop cookies over 4 KB; a bigger ID token is simply not kept. */
 export const MAX_ID_TOKEN = 3500;
 export const SESSION_HOURS = 12;
@@ -40,7 +40,7 @@ interface Payload extends SessionUser {
 }
 
 export function signingKey(secret: string, purpose: 'session' | 'flow'): Buffer {
-  return createHash('sha256').update(`system-scan-${purpose}:${secret}`).digest();
+  return createHash('sha256').update(`web-stack-atlas-${purpose}:${secret}`).digest();
 }
 
 function same(a: string, b: string): boolean {
