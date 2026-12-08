@@ -116,6 +116,7 @@ const HTML = `<!doctype html>
             </select>
             <label class="choice"><input type="checkbox" id="all-unscanned" checked> Only domains not scanned yet</label>
             <label class="choice"><input type="checkbox" id="all-found"> <span>Only domains with a result<br><span class="hint">To scan them again, e.g. after new detections</span></span></label>
+            <label class="choice"><input type="checkbox" id="all-nothing"> <span>Only domains scanned, nothing found<br><span class="hint">To look for a system added since, e.g. Kentico</span></span></label>
             <div class="pick-block"><span id="f-country-l" class="lbl">Countries</span>
               <details class="langpick" id="f-country">
                 <summary class="field" aria-labelledby="f-country-l f-country-v"><span id="f-country-v" class="langpick-v">Every country</span></summary>
@@ -1220,6 +1221,30 @@ table.domains.loading tbody { opacity: .45; }
   .langpick-pop { width: auto; right: 0; }
   .sort-by .field.num { flex: 0 0 96px; width: 96px; }
   .results-head .actions .btn { flex: 1 1 100%; }
+}
+/* Too narrow for every column (a laptop with the form beside it): one card per site, as on a phone, instead of a
+   table whose right side hides behind a scrollbar at its bottom. */
+.table-wrap { container-type: inline-size; }
+@container (max-width: 940px) {
+  table.results, .results tbody, .results tr, .results td { display: block; min-width: 0; width: 100%; }
+  .results thead { display: none; }
+  .results tr { padding: 16px 20px; border-top: 1px solid var(--line-soft); }
+  .results td, .results th:first-child, .results td:first-child, .results td:last-child { border: 0; padding: 3px 0; }
+  .results td.num { display: none; }
+  .results td.co { min-width: 0; }
+  .results td.no-co { display: none; }
+  .results .dom-in { white-space: normal; min-width: 0; }
+  .results .dom-in > div { min-width: 0; }
+  .results td.dom a, .results td.dom .hint { overflow-wrap: anywhere; }
+  .results td.co:not(:empty)::before { content: "Company"; display: block; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-top: 8px; }
+  .results td.title { max-width: none; white-space: normal; font-size: 12.5px; }
+  .results td.lead-cell { max-width: none; margin-top: 6px; }
+  .results.countries td.n { display: inline-block; width: auto; text-align: left; margin-right: 14px; }
+  .results.countries td.n::before { content: attr(data-label) " "; color: var(--muted); font-size: 12.5px; }
+  .results.countries tfoot td:first-child { display: block; }
+  .results.countries tfoot td { border-top: 0; }
+  .results.agencies td.n { display: inline-block; width: auto; text-align: left; margin-right: 14px; }
+  .results.agencies td.n::before { content: attr(data-label) " "; color: var(--muted); font-size: 12.5px; }
 }
 @media (max-width: 640px) {
   /* Header: wordmark and sign-out in one row, the tabs below. */
@@ -2796,7 +2821,7 @@ const JS = `'use strict';
   let allCountSeq = 0;
   function allQuery() {
     const source = $('all-source').value;
-    const status = $('all-found').checked ? 'found' : $('all-unscanned').checked ? 'no' : 'all';
+    const status = $('all-found').checked ? 'found' : $('all-nothing').checked ? 'nothing' : $('all-unscanned').checked ? 'no' : 'all';
     const country = pickedIn('f-country').join(',');
     return { key: source + '|' + country + '|' + status, source, country, status };
   }
@@ -2808,7 +2833,7 @@ const JS = `'use strict';
       const d = await json('/domains?limit=1' + (q.source ? '&source=' + encodeURIComponent(q.source) : '') + (q.country ? '&country=' + q.country : ''));
       allCounts.set(q.key, d.statusCounts[q.status] ?? d.statusCounts.all);
       // Every choice of this source and these countries in one answer.
-      for (const s of ['all', 'found', 'no']) allCounts.set(q.source + '|' + q.country + '|' + s, d.statusCounts[s]);
+      for (const s of ['all', 'found', 'nothing', 'no']) allCounts.set(q.source + '|' + q.country + '|' + s, d.statusCounts[s]);
     } catch { return; }
     if (seq === allCountSeq) updateSubmit();
   }
@@ -2820,7 +2845,7 @@ const JS = `'use strict';
       const q = allQuery();
       count = shownCounts.has(q.key) ? shownCounts.get(q.key) : null;
       const from = $('all-source').value ? ' from ' + $('all-source').selectedOptions[0].textContent : '';
-      const what = q.status === 'found' ? ' with a result' : q.status === 'no' ? ' not scanned yet' : '';
+      const what = q.status === 'found' ? ' with a result' : q.status === 'nothing' ? ' scanned with nothing found' : q.status === 'no' ? ' not scanned yet' : '';
       which = (count === null ? 'the' : 'the ' + fmt(count)) + ' known domains' + from + what;
     }
     // About 5,000 domains in 25 minutes without company data (the runs so far); company data adds to that.
@@ -2958,7 +2983,7 @@ const JS = `'use strict';
       const body = { list: l.id, name: $('scan-name').value.trim() || undefined, only,
         enrich: $('opt-enrich').checked, subdomains: $('opt-sub').checked, ct: $('opt-ct').checked };
       if (l.id === 'all') {
-        body.source = $('all-source').value || undefined; body.unscanned = $('all-unscanned').checked; body.found = $('all-found').checked;
+        body.source = $('all-source').value || undefined; body.unscanned = $('all-unscanned').checked; body.found = $('all-found').checked; body.nothing = $('all-nothing').checked;
         const picked = pickedIn('f-country');
         if (picked.length) body.countries = picked;
       }
@@ -3002,8 +3027,12 @@ const JS = `'use strict';
     $('d-prev').addEventListener('click', () => { offset = Math.max(0, offset - PAGE); renderDetail(); });
     $('d-next').addEventListener('click', () => { offset += PAGE; renderDetail(); });
     // Not scanned yet and with a result exclude each other: ticking one unticks the other.
-    $('all-unscanned').addEventListener('change', () => { if ($('all-unscanned').checked) $('all-found').checked = false; updateSubmit(); });
-    $('all-found').addEventListener('change', () => { if ($('all-found').checked) $('all-unscanned').checked = false; updateSubmit(); });
+    // The three exclude each other: ticking one unticks the others.
+    const statusBoxes = ['all-unscanned', 'all-found', 'all-nothing'];
+    for (const id of statusBoxes) $(id).addEventListener('change', () => {
+      if ($(id).checked) for (const other of statusBoxes) if (other !== id) $(other).checked = false;
+      updateSubmit();
+    });
     $('all-source').addEventListener('change', updateSubmit);
     $('d-clear').addEventListener('click', () => { filter = null; catFilter = ''; agencyFilter = null; $('d-q').value = ''; offset = 0; renderDetail(); });
     let scoreTimer = null;

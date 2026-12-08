@@ -383,15 +383,15 @@ function build(ctx: ToolContext, options: WebStackAtlasOptions): State {
       if (source && !['tranco', 'commoncrawl', 'upload'].includes(source) && !(await store.list(source))) {
         throw badRequest('source is tranco, commoncrawl, upload (any upload) or the id of an upload.');
       }
-      if (body.unscanned === true && body.found === true) {
-        throw badRequest('unscanned and found exclude each other: a domain with a result has been scanned.');
+      if ([body.unscanned, body.found, body.nothing].filter((v) => v === true).length > 1) {
+        throw badRequest('unscanned, found and nothing exclude each other: choose one.');
       }
       if (body.countries !== undefined && !Array.isArray(body.countries)) throw badRequest('countries is a list of top-level domains (e.g. ["de", "at"]).');
       const countries = Array.isArray(body.countries) ? countryParam(body.countries.map(String).join(',')) : undefined;
-      filter = { source, unscanned: body.unscanned === true, ...(body.found === true ? { found: true } : {}), ...(countries ? { countries } : {}) };
+      filter = { source, unscanned: body.unscanned === true, ...(body.found === true ? { found: true } : {}), ...(body.nothing === true ? { nothing: true } : {}), ...(countries ? { countries } : {}) };
       sourceName = !source ? null : source === 'upload' ? 'uploads' : source === 'tranco' ? 'Tranco' : source === 'commoncrawl' ? 'Common Crawl' : ((await store.list(source))?.name ?? source);
-    } else if (body.source !== undefined || body.unscanned !== undefined || body.found !== undefined || body.countries !== undefined) {
-      throw badRequest('source, unscanned, found and countries only apply to the list "all".');
+    } else if (body.source !== undefined || body.unscanned !== undefined || body.found !== undefined || body.nothing !== undefined || body.countries !== undefined) {
+      throw badRequest('source, unscanned, found, nothing and countries only apply to the list "all".');
     }
     const trial = body.trial === undefined || body.trial === null ? null : Number(body.trial);
     if (trial !== null && (!Number.isInteger(trial) || trial < 1 || trial > TRIAL_MAX)) {
@@ -411,7 +411,7 @@ function build(ctx: ToolContext, options: WebStackAtlasOptions): State {
     const job: Job = {
       id,
       // "Top 5'000 – …" or "Random 200 – …" for a batch; just the list for everything.
-      name: nameIn || `${trial ? `${pick === 'random' ? 'Random' : 'Top'} ${trial.toLocaleString('de-CH')}${filter?.perCountry ? ' per country' : ''} – ` : ''}${list.name}${sourceName ? ` from ${sourceName}` : ''}${filter?.unscanned ? ', not scanned yet' : ''}${filter?.found ? ', with a result' : ''}${countriesName(filter?.countries)}`,
+      name: nameIn || `${trial ? `${pick === 'random' ? 'Random' : 'Top'} ${trial.toLocaleString('de-CH')}${filter?.perCountry ? ' per country' : ''} – ` : ''}${list.name}${sourceName ? ` from ${sourceName}` : ''}${filter?.unscanned ? ', not scanned yet' : ''}${filter?.found ? ', with a result' : ''}${filter?.nothing ? ', scanned with nothing found' : ''}${countriesName(filter?.countries)}`,
       listId: list.id,
       listName: list.name,
       pick,

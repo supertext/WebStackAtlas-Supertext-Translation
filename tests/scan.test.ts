@@ -933,6 +933,23 @@ async function checkRegistry(r: Rig, store: ScanStore) {
   const picked = await store.jobDomains(again.job.id, 0, 1000);
   for (const d of picked) expect(await store.latestResult(d.domain)).toBeTruthy();
   await waitFor(() => job(r, again.job.id), (x) => x.status === 'done', 'with a result');
+  // Only the domains scanned with nothing found (to look for a system detected since); one of the three at a time.
+  expect((await post(r, API + '/jobs', { list: 'all', found: true, nothing: true })).status).toBe(400);
+  expect((await post(r, API + '/jobs', { list: 'all', unscanned: true, nothing: true })).status).toBe(400);
+  expect((await post(r, API + '/jobs', { list: 'tranco', nothing: true })).status).toBe(400);
+  const scanned = (await store.registryStats()).scanned;
+  const nothing = (await (await post(r, API + '/jobs', { list: 'all', nothing: true, enrich: false })).json()) as { job: Job };
+  expect(nothing.job.total).toBe(scanned - (await store.resultCount(null)));
+  expect(nothing.job.total).toBeGreaterThan(0);
+  expect(nothing.job.name).toContain('scanned with nothing found');
+  for (const d of await store.jobDomains(nothing.job.id, 0, 1000)) {
+    expect(await store.latestResult(d.domain)).toBeFalsy();
+    expect((await store.knownDomain(d.domain))?.lastScannedAt).toBeTruthy();
+  }
+  await waitFor(() => job(r, nothing.job.id), (x) => x.status === 'done', 'nothing found');
+  const perCountry = (await (await post(r, API + '/jobs', { list: 'all', nothing: true, perCountry: true, trial: 1000, enrich: false })).json()) as { job: Job };
+  expect(perCountry.job.total).toBe(nothing.job.total);
+  await waitFor(() => job(r, perCountry.job.id), (x) => x.status === 'done', 'nothing found per country');
   const random = (await (await post(r, API + '/jobs', { list: 'all', trial: 3, pick: 'random', enrich: false })).json()) as { job: Job };
   expect((await store.jobDomains(random.job.id, 0, 10)).map((d) => d.idx)).toEqual([0, 1, 2]);
   await waitFor(() => job(r, random.job.id), (x) => x.status === 'done', 'random');

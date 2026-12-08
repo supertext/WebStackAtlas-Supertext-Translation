@@ -48,6 +48,8 @@ export interface AllFilter {
   unscanned: boolean;
   /** Only domains with a result (an integration found), e.g. to scan them again with new detections. */
   found?: boolean;
+  /** Only domains scanned with nothing found, e.g. to look for a system detected since. */
+  nothing?: boolean;
   /** Only domains of these countries (top-level domains, see countries.ts). */
   countries?: string[];
   /**
@@ -452,6 +454,7 @@ function matchesFilter(k: KnownDomain, filter: AllFilter | undefined, hasResult:
   // A domain with a result counts as scanned, recorded or not (as on the Domains tab).
   if (filter?.unscanned && (k.lastScannedAt || hasResult)) return false;
   if (filter?.found && !hasResult) return false;
+  if (filter?.nothing && (!k.lastScannedAt || hasResult)) return false;
   if (filter?.countries?.length && !filter.countries.includes(tldOf(k.domain))) return false;
   if (!filter?.source) return true;
   return filter.source === 'upload' ? k.sources.some((s) => s.startsWith('upload-')) : k.sources.includes(filter.source);
@@ -1387,8 +1390,9 @@ export class PostgresScanStore implements ScanStore {
            ) ranked
            WHERE cpos <= $4
              AND (NOT $3 OR (last_scanned_at IS NULL AND NOT EXISTS (SELECT 1 FROM scan_results r WHERE r.domain = ranked.domain)))
-             AND (NOT $5 OR EXISTS (SELECT 1 FROM scan_results r WHERE r.domain = ranked.domain))`,
-          [jobId, filter.source ?? null, filter.unscanned ?? false, filter.perCountry, filter.found ?? false, filter.countries?.length ? filter.countries : null],
+             AND (NOT $5 OR EXISTS (SELECT 1 FROM scan_results r WHERE r.domain = ranked.domain))
+             AND (NOT $7 OR (last_scanned_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM scan_results r WHERE r.domain = ranked.domain)))`,
+          [jobId, filter.source ?? null, filter.unscanned ?? false, filter.perCountry, filter.found ?? false, filter.countries?.length ? filter.countries : null, filter.nothing ?? false],
         );
         return result.rowCount ?? 0;
       }
@@ -1403,11 +1407,12 @@ export class PostgresScanStore implements ScanStore {
              WHERE ($2::text IS NULL OR ($2 = 'upload' AND EXISTS (SELECT 1 FROM unnest(sources) s WHERE s LIKE 'upload-%')) OR $2 = ANY(sources))
                AND (NOT $3 OR (last_scanned_at IS NULL AND NOT EXISTS (SELECT 1 FROM scan_results r WHERE r.domain = scan_domains.domain)))
                AND (NOT $5 OR EXISTS (SELECT 1 FROM scan_results r WHERE r.domain = scan_domains.domain))
+               AND (NOT $7 OR (last_scanned_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM scan_results r WHERE r.domain = scan_domains.domain)))
                AND ($6::text[] IS NULL OR ${TLD_SQL('domain')} = ANY($6))
            ) ranked
            ORDER BY ${pick === 'random' ? 'random()' : 'pos'} LIMIT $4
          ) picked`,
-        [jobId, filter?.source ?? null, filter?.unscanned ?? false, limit, filter?.found ?? false, filter?.countries?.length ? filter.countries : null],
+        [jobId, filter?.source ?? null, filter?.unscanned ?? false, limit, filter?.found ?? false, filter?.countries?.length ? filter.countries : null, filter?.nothing ?? false],
       );
       return result.rowCount ?? 0;
     }
