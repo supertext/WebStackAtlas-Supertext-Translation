@@ -955,6 +955,21 @@ async function checkRegistry(r: Rig, store: ScanStore) {
   await waitFor(() => job(r, random.job.id), (x) => x.status === 'done', 'random');
 }
 
+describe('a run that skips checks', () => {
+  it('keeps what earlier scans found with them (subdomains, Akeneo certificates)', async () => {
+    const store = new MemoryScanStore();
+    const r = await rig({ store });
+    await refreshed(r, 'tranco');
+    // plain.ch: an earlier, full scan found Zendesk on support.plain.ch (only there).
+    const earlier = { ...emptyRow(), domain: 'plain.ch', tools: 'zendesk', support: 'zendesk', evidence: 'zendesk:cname(support→plain.zendesk.com)', details: 'zendesk: support.plain.ch points to plain.zendesk.com (DNS CNAME), a host of this service' };
+    await store.putResult('earlier', { rank: 8, row: earlier, enriched: true });
+    expect((await store.latestResult('plain.ch'))?.row.tools).toBe('zendesk');
+    const { job: j } = (await (await post(r, API + '/jobs', { list: 'all', found: true, subdomains: false, ct: false, enrich: false })).json()) as { job: Job };
+    await waitFor(() => job(r, j.id), (x) => x.status === 'done', 'run without subdomains');
+    expect((await store.latestResult('plain.ch'))?.row.tools).toBe('zendesk');
+  });
+});
+
 describe('permanent list of known domains', () => {
   it('imports, tags, subdomains and scans of all known domains (memory)', async () => {
     const store = new MemoryScanStore();

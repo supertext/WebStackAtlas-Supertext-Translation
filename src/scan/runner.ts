@@ -7,6 +7,7 @@ import { chooseDns, type Dns } from './dns.js';
 import { CONTEXT_TOOLS } from './fingerprints.js';
 import type { SiteFetcher } from './http.js';
 import type { Job, ScanStore } from './store.js';
+import { keepSkipped } from './keep.js';
 import { TooSlow } from './guard.js';
 
 /**
@@ -315,13 +316,18 @@ export class Runner {
           try {
             // The default subdomains, plus the promising ones Common Crawl saw under this domain.
             const known = job.subdomains ? pickKnownSubdomains(await store.hostsOf(item.domain)) : [];
-            const row = await scanDomain(item.domain, {
+            let row = await scanDomain(item.domain, {
               dns,
               fetchSite: this.deps.fetchSite,
               akeneoCt,
               subdomains: job.subdomains ? [...DEFAULT_SUBDOMAINS, ...known] : [],
               findUid: job.enrich,
             });
+            // Checks this run skips mustn't erase what earlier scans found with them (keep.ts).
+            if (!job.subdomains || !job.ct) {
+              const prev = await store.latestResult(item.domain).catch(() => undefined);
+              if (prev) row = keepSkipped(prev.row, row, { subdomains: !job.subdomains, ct: !job.ct });
+            }
             const tools = row ? row.tools.split(' ').filter(Boolean) : [];
             scanned.push({ domain: item.domain, tools });
             // One result per domain, its latest: stored when a tool beyond the context-only ones
