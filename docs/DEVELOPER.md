@@ -43,6 +43,7 @@ Node 22, TypeScript, [Hono](https://hono.dev), `pg`. One process, one replica on
 | --- | --- | --- |
 | `GET /health` | public | `{"status":"ok","version"}` |
 | `GET /`, `/landing.js`, `/landing.css` | public | the public page, static files, same strict CSP |
+| `GET /compare` | public | Web Stack Atlas compared with BuiltWith, Wappalyzer, W3Techs and Similarweb (`COMPARE_HTML` in `landing.ts`, no script); `/builtwith-alternative` redirects there. Every vendor fact on it is from the vendor's own page, linked under *Sources* with the date checked: re-check them when you edit the page |
 | `GET /public/api/example` | public | one random example site (systems, languages, title, scan date) |
 | `GET /public/api/stats` | public | aggregates per country (each country's best ranked 2,000 domains, cached 10 minutes): counts and shares, no domains |
 | `POST /public/api/scan`, `POST /public/api/access-request` | public | header `X-Web-Stack-Atlas-Public: 1` **and** `Origin` equal to `PUBLIC_URL`'s (`403 forbidden` otherwise), rate limited per IP (`429 rate_limited`) |

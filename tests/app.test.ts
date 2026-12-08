@@ -66,3 +66,19 @@ describe('service', () => {
     expect(() => loadConfig({ NODE_ENV: 'production', SCAN_BASE_URL_FOR_TESTS: 'http://127.0.0.1:1' })).toThrow(/tests only/);
   });
 });
+
+describe('compare page', () => {
+  it('is public, static and linked from the home page', async () => {
+    const a = createApp({ config: testConfig(), scan: createWebStackAtlas({ store: new MemoryScanStore() }) });
+    const res = await a.request('/compare');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-security-policy')).toContain("script-src 'self'");
+    const html = await res.text();
+    expect(html).toContain('BuiltWith');
+    expect(html).not.toMatch(/<script|\sstyle="/);
+    expect(await (await a.request('/')).text()).toContain('href="/compare"');
+    const old = await a.request('/builtwith-alternative');
+    expect(old.status).toBe(301);
+    expect(old.headers.get('location')).toBe('/compare');
+  });
+});

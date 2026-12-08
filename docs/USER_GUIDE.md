@@ -11,6 +11,8 @@ Finds websites that run a system Supertext integrates with (CMS, shop, PIM and m
   Then enter an address (Swiss, Liechtenstein or another of the 32 country endings, or `.com`, `.eu`, `.org` and a few more). If we scanned it in the last 90 days, you see that result and its date; otherwise it's scanned at once (a few seconds). It shows the systems by category, the languages, and where Supertext has a plugin (or one planned), each linked to its page on integrations.supertext.com. A website not on our lists is scanned without being stored. Each visitor can start 5 new scans an hour (answers from stored results don't count).
 - **Request access:** name, e-mail, company and a note. The request lands on the *Access* tab (below) and, when e-mail is set up, in Remy's inbox; the reply goes to the address given.
 
+*Compare* (https://www.webstackatlas.com/compare) sets Web Stack Atlas side by side with BuiltWith, Wappalyzer, W3Techs and Similarweb, with sources.
+
 Staff use *Sign in* at the top right.
 
 ## The page

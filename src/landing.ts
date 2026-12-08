@@ -29,6 +29,7 @@ const HTML = String.raw`<!doctype html>
     <a href="#atlas">Atlas</a>
     <a href="#check">Check a website</a>
     <a href="#what">What it does</a>
+    <a href="/compare">Compare</a>
     <a href="#access">Request access</a>
   </nav>
   <a class="signin" href="/auth/login?next=/ui/web-stack-atlas">Sign in</a>
@@ -112,7 +113,179 @@ const HTML = String.raw`<!doctype html>
 
 <footer class="foot">
   <p>A Supertext service. Domains from <a href="https://tranco-list.eu/">Tranco</a> and <a href="https://commoncrawl.org/">Common Crawl</a>; Swiss companies from <a href="https://www.zefix.ch/">Zefix</a>.</p>
-  <p><a href="https://www.supertext.com/">supertext.com</a> · <a href="/auth/login?next=/ui/web-stack-atlas">Sign in</a></p>
+  <p><a href="https://www.supertext.com/">supertext.com</a> · <a href="/compare">Compared with BuiltWith and others</a> · <a href="/auth/login?next=/ui/web-stack-atlas">Sign in</a></p>
+</footer>
+</body>
+</html>
+`;
+
+/** /compare: how Web Stack Atlas differs from BuiltWith, Wappalyzer, W3Techs and Similarweb. Static, no script. */
+const COMPARE_HTML = String.raw`<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Web Stack Atlas compared with BuiltWith, Wappalyzer and W3Techs</title>
+<meta name="description" content="How Web Stack Atlas differs from BuiltWith, Wappalyzer, W3Techs and Similarweb: coverage, Europe and Switzerland, company and agency data, languages, prices. With sources, checked December 2026.">
+<link rel="preload" href="/ui/web-stack-atlas/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/ui/web-stack-atlas/fonts/lexend-exa.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/landing.css">
+<link rel="icon" type="image/svg+xml" href="/ui/web-stack-atlas/favicon.svg">
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="/"><img src="/ui/web-stack-atlas/logo.svg" alt="Supertext" width="110" height="20"><span>Web Stack Atlas</span></a>
+  <nav aria-label="Site">
+    <a href="/#atlas">Atlas</a>
+    <a href="/#check">Check a website</a>
+    <a href="/compare" aria-current="page">Compare</a>
+    <a href="/#access">Request access</a>
+  </nav>
+  <a class="signin" href="/auth/login?next=/ui/web-stack-atlas">Sign in</a>
+</header>
+
+<main>
+<section class="hero compare-hero" aria-labelledby="cmp-h">
+  <div class="hero-text">
+    <h1 id="cmp-h">Web Stack Atlas, BuiltWith and the others</h1>
+    <p class="lede">They all read websites from the outside and say what runs them. They answer different questions. BuiltWith and Wappalyzer sell lead lists for the whole web, W3Techs publishes market shares, and Web Stack Atlas goes deep on European websites, the companies and agencies behind them, and their languages.</p>
+  </div>
+  <div class="answers">
+    <h2 class="answers-h">Which one for what</h2>
+    <dl>
+      <div><dt>Lists of every site worldwide that runs a technology</dt><dd>BuiltWith or Wappalyzer</dd></div>
+      <div><dt>Market shares of web technologies, free</dt><dd>W3Techs</dd></div>
+      <div><dt>Technology data inside a sales-intelligence suite</dt><dd>Similarweb</dd></div>
+      <div><dt>Which systems Swiss and European websites run, who builds them, and in how many languages</dt><dd>Web Stack Atlas</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="table-h">
+  <h2 id="table-h">Side by side</h2>
+  <p class="small">From each vendor’s own pages, checked on 8 December 2026. Prices in US dollars per month as published, without tax; they change, so check the vendor before you buy.</p>
+  <div class="cmp-wrap">
+    <table class="cmp">
+      <thead><tr><th scope="col"><span class="sr">Question</span></th><th scope="col" class="us">Web Stack Atlas</th><th scope="col">BuiltWith</th><th scope="col">Wappalyzer</th><th scope="col">W3Techs</th><th scope="col">Similarweb</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">What it is for</th>
+          <td class="us" data-tool="Web Stack Atlas">Finding European websites on systems Supertext integrates with, and the companies and agencies behind them</td>
+          <td data-tool="BuiltWith">Technology lookups and lead lists for the whole web</td>
+          <td data-tool="Wappalyzer">Browser extension, lead lists and an API</td>
+          <td data-tool="W3Techs">Public statistics on technology use</td>
+          <td data-tool="Similarweb">Technology data sold as datasets and inside its sales tools (formerly SimilarTech)</td></tr>
+        <tr><th scope="row">Websites covered</th>
+          <td class="us" data-tool="Web Stack Atlas">2.3 million known domains in 32 European countries; over 300,000 scanned</td>
+          <td data-tool="BuiltWith">Over 370 million active domains, by its own count</td>
+          <td data-tool="Wappalyzer">No figure published</td>
+          <td data-tool="W3Techs">“Well over 20 million” sites with meaningful content</td>
+          <td data-tool="Similarweb">100 million+ domains in 190+ countries</td></tr>
+        <tr><th scope="row">Technologies recognised</th>
+          <td class="us" data-tool="Web Stack Atlas">96, chosen for localization work: CMS, shops, PIM, translation plugins, help desks, site generators</td>
+          <td data-tool="BuiltWith">About 129,000, by its own count</td>
+          <td data-tool="Wappalyzer">No figure published</td>
+          <td data-tool="W3Techs">—</td>
+          <td data-tool="Similarweb">8,000+</td></tr>
+        <tr><th scope="row">Comparing countries</th>
+          <td class="us" data-tool="Web Stack Atlas">Yes: each country’s best-ranked 2,000 domains, scanned to the same depth</td>
+          <td data-tool="BuiltWith">Filters by country</td>
+          <td data-tool="Wappalyzer">Filters by country and top-level domain</td>
+          <td data-tool="W3Techs">Breakdowns by top-level domain</td>
+          <td data-tool="Similarweb">190+ countries covered</td></tr>
+        <tr><th scope="row">The company behind a site</th>
+          <td class="us" data-tool="Web Stack Atlas">Swiss and Liechtenstein companies from the commercial register (Zefix), with size and status</td>
+          <td data-tool="BuiltWith">Company names, phone numbers and e-mails in its exports; no personal data on EU residents</td>
+          <td data-tool="Wappalyzer">Company and contact details in its lead lists</td>
+          <td data-tool="W3Techs">No</td>
+          <td data-tool="Similarweb">Data on 30 million+ companies</td></tr>
+        <tr><th scope="row">The web agency that built it</th>
+          <td class="us" data-tool="Web Stack Atlas">Yes, as credited on the site (footer, imprint, meta tag)</td>
+          <td data-tool="BuiltWith">—</td>
+          <td data-tool="Wappalyzer">—</td>
+          <td data-tool="W3Techs">No</td>
+          <td data-tool="Similarweb">—</td></tr>
+        <tr><th scope="row">Languages and translation tools</th>
+          <td class="us" data-tool="Web Stack Atlas">Every site’s languages, plus Weglot, WPML, Polylang, GTranslate and other translation tools</td>
+          <td data-tool="BuiltWith">—</td>
+          <td data-tool="Wappalyzer">Lists filter by language</td>
+          <td data-tool="W3Techs">Content-language statistics</td>
+          <td data-tool="Similarweb">—</td></tr>
+        <tr><th scope="row">Check one website for free</th>
+          <td class="us" data-tool="Web Stack Atlas">Yes, on this site, without an account</td>
+          <td data-tool="BuiltWith">Free profile reports and browser extension; detailed lookups $144 a year</td>
+          <td data-tool="Wappalyzer">Browser extension; 50 lookups a month with a free account</td>
+          <td data-tool="W3Techs">—</td>
+          <td data-tool="Similarweb">—</td></tr>
+        <tr><th scope="row">Lists and exports</th>
+          <td class="us" data-tool="Web Stack Atlas">CSV for Supertext staff and partners</td>
+          <td data-tool="BuiltWith">CSV on every plan; API</td>
+          <td data-tool="Wappalyzer">Lead lists, CRM enrichment, API</td>
+          <td data-tool="W3Techs">No lists of sites</td>
+          <td data-tool="Similarweb">Datasets, API, Salesforce</td></tr>
+        <tr><th scope="row">Price</th>
+          <td class="us" data-tool="Web Stack Atlas">Public part free; the rest on request, not sold</td>
+          <td data-tool="BuiltWith">Basic $295, Pro $495, Team $950 a month</td>
+          <td data-tool="Wappalyzer">Pro $250, Business $450, Enterprise from $850 a month</td>
+          <td data-tool="W3Techs">Free</td>
+          <td data-tool="Similarweb">On request</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="small">“—”: not described on the vendor’s pages we checked.</p>
+</section>
+
+<section class="band" aria-labelledby="diff-h">
+  <div class="cols">
+    <div>
+      <h2 id="diff-h">Where Web Stack Atlas is different</h2>
+      <p>It doesn’t try to know every technology on every website. It knows the systems that matter when a European company wants its website in more languages, and it looks at each site closely.</p>
+    </div>
+    <dl class="features">
+      <div><dt>Built for Switzerland and Europe</dt><dd>Every Swiss and Liechtenstein domain we can find, and each European country’s best-ranked sites to the same depth, so a share in Lithuania means the same as one in Germany.</dd></div>
+      <div><dt>Company and agency</dt><dd>The company from the Swiss commercial register, and the web agency credited on the site: who decides, and who would build it.</dd></div>
+      <div><dt>Languages first</dt><dd>How many languages a site has, which ones, and which translation tool it uses already.</dd></div>
+      <div><dt>Evidence you can check</dt><dd>Every finding comes with what gave it away: the file path, header, cookie or DNS record.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="other-h">
+  <div class="cols">
+    <div>
+      <h2 id="other-h">Where the others are stronger</h2>
+      <p>Pick one of them when you need what Web Stack Atlas doesn’t do.</p>
+    </div>
+    <dl class="features">
+      <div><dt>The whole web</dt><dd>BuiltWith and Similarweb cover hundreds of millions of domains worldwide and thousands of technologies.</dd></div>
+      <div><dt>Contacts and CRM</dt><dd>BuiltWith and Wappalyzer add names, e-mail addresses and phone numbers; Wappalyzer and Similarweb feed CRMs. Web Stack Atlas has no contact data.</dd></div>
+      <div><dt>Tools for developers</dt><dd>Browser extensions and APIs. Web Stack Atlas has neither; it’s a website.</dd></div>
+      <div><dt>History and market reports</dt><dd>BuiltWith reports technology use back to 2009; W3Techs publishes long-running statistics with a documented method, free for everyone.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="band cta" aria-labelledby="try-h">
+  <h2 id="try-h">See for yourself</h2>
+  <p>Check any website for free, or ask for access to the full atlas with sites, companies, agencies and lead scores.</p>
+  <p class="cta-links"><a class="btn-mint" href="/#check">Check a website</a> <a class="btn-line" href="/#access">Request access</a></p>
+</section>
+
+<section class="band sources" aria-labelledby="src-h">
+  <h2 id="src-h">Sources</h2>
+  <ul>
+    <li>BuiltWith: <a href="https://kb.builtwith.com/general-questions/plans-and-pricing-explained">Plans and pricing explained</a>, <a href="https://builtwith.com/lead-generation">Lead generation</a>, <a href="https://builtwith.com/all-features">All features</a>.</li>
+    <li>Wappalyzer: <a href="https://wappalyzer.com/pricing">Pricing</a>, <a href="https://www.wappalyzer.com/faq/lists/">Lead lists FAQ</a>.</li>
+    <li>W3Techs: <a href="https://w3techs.com/technologies">Technologies overview</a>, <a href="https://w3techs.com/faq">FAQ</a>, <a href="https://w3techs.com/technologies/history_overview/content_language">Content languages</a>.</li>
+    <li>Similarweb: <a href="https://www.similarweb.com/corp/daas/datasets/technologies">Technologies dataset</a>.</li>
+    <li>Web Stack Atlas: its own figures, December 2026.</li>
+  </ul>
+  <p class="small">All checked on 8 December 2026. Names are trademarks of their owners; Web Stack Atlas isn’t affiliated with any of them.</p>
+</section>
+</main>
+
+<footer class="foot">
+  <p>A Supertext service. Domains from <a href="https://tranco-list.eu/">Tranco</a> and <a href="https://commoncrawl.org/">Common Crawl</a>; Swiss companies from <a href="https://www.zefix.ch/">Zefix</a>.</p>
+  <p><a href="https://www.supertext.com/">supertext.com</a> · <a href="/compare">Compared with BuiltWith and others</a> · <a href="/auth/login?next=/ui/web-stack-atlas">Sign in</a></p>
 </footer>
 </body>
 </html>
@@ -241,6 +414,45 @@ button[type="submit"]:disabled { opacity: .6; cursor: progress; }
 
 .foot { padding: 28px clamp(16px, 4vw, 56px) 40px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
 .foot p { max-width: none; }
+
+/* /compare */
+.bar nav a[aria-current="page"] { color: #FFFFFF; }
+.compare-hero { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); }
+@media (max-width: 980px) { .compare-hero { grid-template-columns: minmax(0, 1fr); } }
+.compare-hero h1 { max-width: 16ch; }
+.answers { border-top: 1px solid var(--night-line); padding-top: 14px; }
+.answers-h { font-size: 20px; color: #FFFFFF; margin-bottom: 8px; }
+.answers dl { margin: 0; }
+.answers dl > div { padding: 12px 0; border-bottom: 1px solid var(--night-line); }
+.answers dt { font-size: 15px; color: var(--night-text); }
+.answers dd { margin: 2px 0 0; font-family: var(--display); font-size: 17px; letter-spacing: -0.03em; color: var(--mint); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.cmp-wrap { margin: 20px 0 12px; container-type: inline-size; }
+.cmp { width: 100%; border-collapse: collapse; font-size: 14px; }
+.cmp th, .cmp td { text-align: left; vertical-align: top; padding: 12px 14px; border-top: 1px solid var(--line); }
+.cmp thead th { font-family: var(--display); font-weight: 400; font-size: 15px; letter-spacing: -0.02em; color: var(--heading); border-top: 0; padding-bottom: 10px; }
+.cmp tbody th { font-weight: 600; color: var(--heading); width: 15%; }
+.cmp td { color: var(--ink-2); }
+.cmp .us { background: color-mix(in srgb, var(--mint) 22%, transparent); color: var(--ink); }
+.cmp thead .us { border-radius: 10px 10px 0 0; }
+@container (max-width: 820px) {
+  .cmp, .cmp tbody, .cmp tr, .cmp th, .cmp td { display: block; width: 100%; }
+  .cmp thead { display: none; }
+  .cmp tr { padding: 14px 0 6px; border-top: 2px solid var(--heading); }
+  .cmp tbody th { border: 0; padding: 0 0 6px; width: auto; font-family: var(--display); font-weight: 400; font-size: 17px; letter-spacing: -0.03em; }
+  .cmp td { border: 0; padding: 6px 10px; display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 10px; }
+  .cmp td::before { content: attr(data-tool); font-weight: 600; color: var(--heading); }
+  .cmp td.us { border-radius: 8px; }
+}
+@media (max-width: 420px) { .cmp td { grid-template-columns: minmax(0, 1fr); gap: 0; } }
+.cta-links { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 18px; }
+.btn-mint, .btn-line { display: inline-block; font-weight: 600; border-radius: 999px; padding: 11px 22px; text-decoration: none; }
+.btn-mint { background: var(--mint); color: var(--night); }
+.btn-mint:hover { background: var(--mint-hover); color: var(--night); }
+.btn-line { border: 1px solid var(--heading); color: var(--heading); }
+.btn-line:hover { color: var(--link-hover); border-color: var(--link-hover); }
+.sources ul { margin: 0 0 12px; padding-left: 20px; max-width: 80ch; }
+.sources li { margin-bottom: 6px; }
 `;
 
 const JS = String.raw`'use strict';
@@ -449,6 +661,8 @@ export function landingRoutes(): Hono {
     'Cache-Control': 'no-cache',
   });
   r.get('/', (c) => c.body(HTML, 200, headers('text/html; charset=utf-8')));
+  r.get('/compare', (c) => c.body(COMPARE_HTML, 200, headers('text/html; charset=utf-8')));
+  r.get('/builtwith-alternative', (c) => c.redirect('/compare', 301));
   r.get('/landing.js', (c) => c.body(JS, 200, headers('text/javascript; charset=utf-8')));
   r.get('/landing.css', (c) => c.body(CSS, 200, headers('text/css; charset=utf-8')));
   return r;

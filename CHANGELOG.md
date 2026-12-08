@@ -4,6 +4,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## Unreleased
 
+- **Public page /compare:** Web Stack Atlas compared with BuiltWith, Wappalyzer, W3Techs and Similarweb (what each is for, coverage, company and agency data, languages, free checks, prices), with the vendors' pages as sources, checked 8 December 2026. Linked from the home page's menu and footer; `/builtwith-alternative` redirects there.
 - **Results no longer cut off at laptop widths:** when the results column is too narrow for every column (the new-scan form beside it), the table shows one card per site, as on a phone, instead of hiding its right side behind a scrollbar at its bottom.
 - **New scan → Only domains scanned, nothing found:** scans again only the domains where an earlier scan found nothing, to look for a system detected since (e.g. Kentico). Excludes *not scanned yet* and *with a result*; the API takes `nothing: true` with the list `all`.
 - **Open source under the MIT license** (`LICENSE`). The repository is now `supertext/WebStackAtlas-Supertext-Translation` (was `Website-System-Scan`).
