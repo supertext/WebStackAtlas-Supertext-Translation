@@ -4,7 +4,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## Unreleased
 
-- **Detects Kentico Xperience** (CMS): its file URLs `/getmedia/<GUID>/…` and `/getattachment/<GUID>/…` and its cookies `CMSCookieLevel` and `CMSPreferredCulture`. Kentico 13 and older look the same from outside. Sites scanned before need a new scan to show it.
+- **Detects Kentico Xperience** (CMS): its file URLs `/getmedia/<GUID>/…` and `/getattachment/<GUID>/…` and its cookies `CMSCookieLevel` and `CMSPreferredCulture`. Also Xperience by Kentico (the successor): `/getContentAsset/<GUID>/<GUID>/…`, `/_content/Kentico.…/`, `/kentico.resource/` and the cookie `CurrentContact`. Kentico 13 and older look the same from outside. Sites scanned before need a new scan to show it.
 - **Split off from the Supertext Agent Toolbox** (its *stack scan* tool as of 26 November 2026, with every feature: lists, runs, per-country batches, detection incl. site generators, company data, agencies, lead scores, reports, the Access list and the activity log). Now its own service with its own database `supertext_web_stack_atlas`.
 - The page is at `/ui/web-stack-atlas` and is the only way in to the data: Supertext sign-in only, no toolbox token, no `/v1` API, no CLI and no MCP. Its data comes from `/ui/web-stack-atlas/api/*` (session cookie and header `X-Web-Stack-Atlas-UI: 1`).
 - Settings are named for the service: `OIDC_*`, `SESSION_SECRET`, `DB_VOLUME_MB`, `SCAN_*` (were `TOOLBOX_OIDC_*`, `TOOLBOX_SESSION_SECRET`, `TOOLBOX_DB_VOLUME_MB`, `TOOLBOX_SCAN_*`). The service refuses to start without the sign-in settings.

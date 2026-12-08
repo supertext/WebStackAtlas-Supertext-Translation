@@ -89,8 +89,13 @@ export const FINGERPRINTS: Fingerprint[] = [
   // Kentico Xperience 13 (docs.kentico.com/13): permanent file URLs /getmedia/<GUID>/<file> and
   // /getattachment/<GUID>/<file>, and its own cookies CMSCookieLevel and CMSPreferredCulture. No generator tag.
   // The same signals are on Kentico 12 and earlier; the version doesn't show from outside.
-  { id: 'kentico', category: 'cms', cookies: /^(?:CMSCookieLevel|CMSPreferredCulture)$/,
-    html: [/\/get(?:media|attachment)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\//i] },
+  // Xperience by Kentico (the successor, seen on our own Dancing Goat install, 8 Dec 2026): assets at
+  // /getContentAsset/<GUID>/<GUID>/<file>, bundles under /_content/Kentico.Content.Web.Rcl/, the activity
+  // logger under /kentico.resource/, and the contact-tracking cookie CurrentContact (documented).
+  { id: 'kentico', category: 'cms', cookies: /^(?:CMSCookieLevel|CMSPreferredCulture|CurrentContact)$/,
+    html: [/\/get(?:media|attachment)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\//i,
+      /\/getContentAsset\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\//i,
+      /\/_content\/Kentico\.[A-Za-z.]{1,40}\//, /\/kentico\.resource\//i] },
   { id: 'wix', category: 'cms', generator: /Wix\.com/i, headers: { 'x-wix-request-id': /./ },
     html: [/static\.wixstatic\.com/, /static\.parastorage\.com/], cname: /wixdns\.net$/ },
   // ---- Site generators and frameworks: the site is built from files (usually in Git), no admin to plug into ----

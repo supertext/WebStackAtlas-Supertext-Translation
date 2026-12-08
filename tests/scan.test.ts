@@ -49,6 +49,11 @@ describe('fingerprints', () => {
     expect(tools('', { cookies: ['CMSPreferredCulture=de-CH; path=/'] })).toEqual(['kentico']);
     expect(tools('', { cookies: ['CMSCookieLevel=1000; path=/'] })).toEqual(['kentico']);
     expect(tools('<a href="/getmedia/latest">news</a>', { cookies: ['CMSsomething=1'] })).toEqual([]);
+    // Xperience by Kentico, as on our own Dancing Goat install.
+    expect(tools('<img src="/getContentAsset/224f43c1-e456-4dfe-af12-ad151c19d0d6/cc721195-df8f-4799-b974-5ade63036cab/cafe-boston.webp?language=en">')).toEqual(['kentico']);
+    expect(tools('<script src="/_content/Kentico.Content.Web.Rcl/Content/Bundles/Public/systemFormComponents.min.js"></script>')).toEqual(['kentico']);
+    expect(tools('<form action="/kentico.resource/activities/kenticoactivitylogger/logger.js">')).toEqual(['kentico']);
+    expect(tools('', { cookies: ['CurrentContact=1ea1bbb5-94e3-4706-b19a-219ae46fe5d1%7Csecure; path=/'] })).toEqual(['kentico']);
     expect(CATEGORY.get('kentico')).toBe('cms');
   });
 
