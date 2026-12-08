@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "Web Stack Atlas: finds websites that run a CMS, shop, PIM or other system Supertext integrates with, and who builds them. Internal service with a browser page.",
   "private": true,
-  "license": "UNLICENSED",
+  "license": "MIT",
   "type": "module",
   "engines": {
     "node": ">=22.12"
