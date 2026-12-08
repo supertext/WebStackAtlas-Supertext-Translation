@@ -9,7 +9,7 @@ import { normalizeDomain, type Row } from './detect.js';
 import { CATEGORY, CONTEXT_TOOLS, TOOL_NAMES, type Category } from './fingerprints.js';
 import type { PluginCatalog } from './plugins.js';
 import type { Runner } from './runner.js';
-import type { Job, ScanStore } from './store.js';
+import type { ScanStore } from './store.js';
 
 /**
  * The public page's API (/public/api): aggregate statistics per country, a scan of one website on
@@ -49,17 +49,6 @@ export class HourlyLimit {
     if (this.hits.size > 10_000) this.hits.clear();
     return true;
   }
-}
-
-/**
- * While a run over domains not scanned yet is going, the sites it finds per second (its current
- * speed times its hit rate so far): the public page counts up from the cached total at that rate.
- * Any other run (rescans, lists) adds no new sites to the total, so there's nothing to count then.
- */
-export function liveRate(job: Pick<Job, 'status' | 'filter' | 'processed' | 'matches' | 'rate'> | null): { perSecond: number } | null {
-  if (!job || job.status !== 'running' || !job.filter?.unscanned || job.processed < 50 || !(job.rate > 0)) return null;
-  const perSecond = Math.round(job.rate * (job.matches / job.processed) * 100) / 100;
-  return perSecond > 0 ? { perSecond } : null;
 }
 
 export interface PublicDeps {
@@ -119,11 +108,9 @@ export function publicRoutes(deps: PublicDeps): Hono {
   const asks = new HourlyLimit(3);
   let stats: { at: number; data: unknown } | null = null;
 
-  const live = () => liveRate(runner.current);
-
   /** Per country at each country's best ranked STATS_DEPTH domains: totals and the leading website systems. */
   api.get('/stats', async (c) => {
-    if (stats && Date.now() - stats.at < 10 * 60_000) return c.json({ ...(stats.data as object), now: new Date().toISOString(), live: live() });
+    if (stats && Date.now() - stats.at < 10 * 60_000) return c.json(stats.data);
     const [{ data, byCountry }, registry] = await Promise.all([store.fullReport(undefined, STATS_DEPTH), store.registryStats()]);
     const isSystem = (t: string) => (CATEGORY.get(t) === 'cms' || CATEGORY.get(t) === 'ssg') && !t.startsWith('wordpress-');
     const top = (counts: Record<string, number>, of: number, n: number) =>
@@ -163,7 +150,7 @@ export function publicRoutes(deps: PublicDeps): Hono {
       countries,
     };
     stats = { at: Date.now(), data: out };
-    return c.json({ ...out, now: out.at, live: live() });
+    return c.json(out);
   });
 
   /** One website: our stored result when we have a recent one, else a fresh scan (rate limited). */
