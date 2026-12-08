@@ -168,7 +168,7 @@ The page keeps the referrer policy `same-origin`: with `no-referrer`, browsers s
 
 - Supertext Plugin Health: `docs/INSTALLATION.md` → *Sign-in with Supertext accounts* and `src/lib/oidc.ts` in [Commando-Center-Supertext-Translation](https://github.com/supertext/Commando-Center-Supertext-Translation).
 - [Content Security Policy: form-action](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Security-Policy/form-action) (also applies to redirects after a form is sent).
-- SendGrid (checked December 2026): [Mail Send API](https://www.twilio.com/docs/sendgrid/api-reference/mail-send/mail-send) · [Sender identity](https://www.twilio.com/docs/sendgrid/for-developers/sending-email/sender-identity) · [Single sender verification](https://www.twilio.com/docs/sendgrid/ui/sending-email/sender-verification)
+- SendGrid (checked December 2026): [Mail Send API](https://www.twilio.com/docs/sendgrid/api-reference/mail-send/mail-send) · [Sender identity](https://www.twilio.com/docs/sendgrid/for-developers/sending-email/sender-identity) · [Single sender verification](https://www.twilio.com/docs/sendgrid/ui/sending-email/sender-verification) · [FAQ on data residency for EU](https://www.twilio.com/docs/sendgrid/data-residency/faq) (EU sending: EU subuser, `api.eu.sendgrid.com`, EU dedicated IP; else *not authorized to send mail based on their regional attribute*)
 
 ## Local development
 
