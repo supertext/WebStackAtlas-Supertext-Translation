@@ -42,6 +42,16 @@ describe('fingerprints', () => {
     expect(ev.toString()).toContain('contao:generator(Contao Open Source CMS)+html(');
   });
 
+  it('recognises Kentico Xperience by its file URLs and cookies (docs.kentico.com/13)', () => {
+    const tools = (html: string, extra: Partial<Page> = {}) => { const ev = new Evidence(); matchPage(page(html, extra), ev); return ev.tools; };
+    expect(tools('<img src="/getmedia/0140bccc-9d47-41ea-94a9-ca5d35b2964c/sample_image.jpg">')).toEqual(['kentico']);
+    expect(tools('<a href="https://www.example.ch/getattachment/0140bccc-9d47-41ea-94a9-ca5d35b2964c/brochure.pdf">')).toEqual(['kentico']);
+    expect(tools('', { cookies: ['CMSPreferredCulture=de-CH; path=/'] })).toEqual(['kentico']);
+    expect(tools('', { cookies: ['CMSCookieLevel=1000; path=/'] })).toEqual(['kentico']);
+    expect(tools('<a href="/getmedia/latest">news</a>', { cookies: ['CMSsomething=1'] })).toEqual([]);
+    expect(CATEGORY.get('kentico')).toBe('cms');
+  });
+
   it('recognises site generators and frameworks (tags and markers as on their own sites)', () => {
     const tools = (html: string, extra: Partial<Page> = {}) => { const ev = new Evidence(); matchPage(page(html, extra), ev); return ev.tools; };
     expect(tools('<meta name=generator content="Hugo 0.169.0">')).toEqual(['hugo']);

@@ -86,6 +86,11 @@ export const FINGERPRINTS: Fingerprint[] = [
   { id: 'apostrophecms', category: 'cms', html: [/\/apos-frontend\//, /data-apos-[a-z]/, /apostrophe-assets/] },
   { id: 'adobe-experience-manager', category: 'cms', html: [/\/etc\.clientlibs\//, /\/content\/dam\//, /\/etc\/designs\//] },
   { id: 'magnolia', category: 'cms', html: [/\/dam\/jcr:[0-9a-f-]{36}/, /\/\.resources\/[a-z0-9-]+\//i, /\bmgnl[A-Z_-]/] },
+  // Kentico Xperience 13 (docs.kentico.com/13): permanent file URLs /getmedia/<GUID>/<file> and
+  // /getattachment/<GUID>/<file>, and its own cookies CMSCookieLevel and CMSPreferredCulture. No generator tag.
+  // The same signals are on Kentico 12 and earlier; the version doesn't show from outside.
+  { id: 'kentico', category: 'cms', cookies: /^(?:CMSCookieLevel|CMSPreferredCulture)$/,
+    html: [/\/get(?:media|attachment)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\//i] },
   { id: 'wix', category: 'cms', generator: /Wix\.com/i, headers: { 'x-wix-request-id': /./ },
     html: [/static\.wixstatic\.com/, /static\.parastorage\.com/], cname: /wixdns\.net$/ },
   // ---- Site generators and frameworks: the site is built from files (usually in Git), no admin to plug into ----
@@ -265,7 +270,7 @@ export const TOOL_NAMES: Record<string, string> = {
   wordpress: 'WordPress', drupal: 'Drupal', typo3: 'TYPO3', joomla: 'Joomla', contao: 'Contao', 'craft-cms': 'Craft CMS',
   neos: 'Neos', umbraco: 'Umbraco', silverstripe: 'Silverstripe', wagtail: 'Wagtail', 'django-cms': 'django CMS',
   ghost: 'Ghost', grav: 'Grav', 'orchard-core': 'Orchard Core', apostrophecms: 'ApostropheCMS',
-  'adobe-experience-manager': 'Adobe Experience Manager', magnolia: 'Magnolia', wix: 'Wix', strapi: 'Strapi',
+  'adobe-experience-manager': 'Adobe Experience Manager', kentico: 'Kentico Xperience', magnolia: 'Magnolia', wix: 'Wix', strapi: 'Strapi',
   directus: 'Directus', 'payload-cms': 'Payload', 'hubspot-cms': 'HubSpot CMS', shopify: 'Shopify', magento: 'Magento',
   prestashop: 'PrestaShop', 'akeneo-pim': 'Akeneo', atropim: 'AtroPIM', pimcore: 'Pimcore', mailchimp: 'Mailchimp',
   hubspot: 'HubSpot', contentful: 'Contentful', sanity: 'Sanity', sitecore: 'Sitecore', 'wordpress-wpml': 'WPML (WordPress)', 'wordpress-polylang': 'Polylang (WordPress)',
