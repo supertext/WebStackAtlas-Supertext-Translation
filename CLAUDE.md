@@ -1,6 +1,6 @@
 # Working on this repository
 
-**Web Stack Atlas**: an internal service on Railway with a staff page and a public page. It finds websites (Switzerland, Liechtenstein and 30 other European countries) that run a system Supertext integrates with, reads the company and the web agency behind them and scores them as leads. Staff sign in with their Supertext account; there is no token API, CLI or MCP. Split off from the Agent Toolbox's *stack scan* on 26 November 2026. Internal, English only. Repo `supertext/Website-System-Scan`.
+**Web Stack Atlas**: an internal service on Railway with a staff page and a public page. It finds websites (Switzerland, Liechtenstein and 30 other European countries) that run a system Supertext integrates with, reads the company and the web agency behind them and scores them as leads. Staff sign in with their Supertext account; there is no token API, CLI or MCP. Split off from the Agent Toolbox's *stack scan* on 26 November 2026. Internal, English only. Repo `supertext/WebStackAtlas-Supertext-Translation` (was `Website-System-Scan` until 8 December 2026).
 
 ## Stack and commands
 
@@ -37,8 +37,8 @@ Railway project *supertext-cms-demos*, service **Web-Stack-Atlas** (`46cf7bfe-1e
 
 ## Checks and alerts
 
-Before starting work, look at open findings: `gh api 'repos/supertext/Website-System-Scan/code-scanning/alerts?state=open'`, `…/secret-scanning/alerts?state=open`, open Dependabot PRs and the issue "Broken links in the docs". Fix what the task touches or what is quick.
+Before starting work, look at open findings: `gh api 'repos/supertext/WebStackAtlas-Supertext-Translation/code-scanning/alerts?state=open'`, `…/secret-scanning/alerts?state=open`, open Dependabot PRs and the issue "Broken links in the docs". Fix what the task touches or what is quick.
 
 ## License
 
-None chosen (internal): `package.json` says `"private": true, "license": "UNLICENSED"`, and there is no LICENSE file. Don't add one without Remy.
+MIT (`LICENSE`, `package.json`; chosen by Remy on 8 December 2026). `"private": true` stays: it only keeps the package off npm.

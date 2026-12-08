@@ -26,7 +26,7 @@ Optional: a SendGrid API key for the access-request e-mails (`MAIL_SENDGRID_API_
 
 Service **Web-Stack-Atlas** in *supertext-cms-demos*:
 
-- **Source:** the GitHub repo `supertext/Website-System-Scan`, branch `main`.
+- **Source:** the GitHub repo `supertext/WebStackAtlas-Supertext-Translation` (was `Website-System-Scan`; GitHub redirects the old name), branch `main`.
 - **Build:** Dockerfile `Dockerfile` at the repo root (set on the service; Railway ignores `railway.json`).
 - **Health check:** path `/health`.
 - **Networking:** a public domain → port 8080 (**www.webstackatlas.com**, DNS at cyon: `www` CNAME to the target Railway shows; Railway's own `website-system-scan-production.up.railway.app` also answers).

@@ -8,3 +8,7 @@ An internal Supertext service that finds websites running a system Supertext int
 - **Work on it:** Node 22, TypeScript, Hono, Postgres. [Developer guide](docs/DEVELOPER.md).
 
 Until 26 November 2026 this was the *stack scan* tool of the [Supertext Agent Toolbox](https://github.com/supertext/Supertext-Agent-Toolbox).
+
+## License
+
+[MIT](LICENSE). An open source alternative to builtwith.com and Wappalyzer, made by [Supertext](https://www.supertext.com).
