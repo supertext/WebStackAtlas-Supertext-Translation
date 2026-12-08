@@ -168,6 +168,11 @@ a:hover { color: var(--link-hover); }
 .figures { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-top: 28px; max-width: none; }
 .figures span { display: block; font-size: 13px; color: var(--night-faint); }
 .figures b { display: block; font-family: var(--display); font-weight: 400; font-size: 30px; letter-spacing: -0.04em; color: #FFFFFF; }
+.figures b.count { font-variant-numeric: tabular-nums; }
+.figures .live { display: inline-flex; align-items: center; gap: 6px; margin-left: 10px; color: var(--mint); }
+.figures .live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--mint); animation: live-pulse 2s ease-in-out infinite; }
+@keyframes live-pulse { 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { .figures .live::before { animation: none; } }
 .pick { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
 .pick button { font: inherit; font-size: 14px; color: var(--night-text); background: transparent; border: 1px solid var(--night-line); border-radius: 999px; padding: 6px 12px; cursor: pointer; }
 .pick button:hover { border-color: var(--night-faint); color: #FFFFFF; }
@@ -269,13 +274,30 @@ const JS = String.raw`'use strict';
   let system = null;
   let chosen = null;
 
+  // While a run over new domains is going, the found count goes up at the run's rate, starting from
+  // the server's count (taken at stats.at) plus what the run found since. Otherwise it stands still.
+  let counter = null;
+  let shown = 0;
   function figures() {
     const t = stats.totals;
+    const found = h('b', { class: 'count' }, fmt(t.sitesFoundEver));
     $('figures').replaceChildren(
       h('span', {}, h('b', {}, fmt(t.known)), 'known domains'),
-      h('span', {}, h('b', {}, fmt(t.sitesFoundEver)), 'websites with a known system'),
+      h('span', {}, found, stats.live ? h('span', {}, 'websites with a known system', h('span', { class: 'live' }, 'scanning now')) : 'websites with a known system'),
       h('span', {}, h('b', {}, String(t.countries)), 'countries'),
     );
+    clearInterval(counter);
+    shown = Math.max(shown, t.sitesFoundEver);
+    if (!stats.live) return;
+    const loaded = Date.now();
+    const since = Math.max(0, Date.parse(stats.now) - Date.parse(stats.at)) / 1000;
+    const tick = () => {
+      const n = Math.floor(t.sitesFoundEver + stats.live.perSecond * (since + (Date.now() - loaded) / 1000));
+      shown = Math.max(shown, n);
+      found.textContent = fmt(shown);
+    };
+    tick();
+    counter = setInterval(tick, 250);
   }
 
   function picker() {
@@ -336,7 +358,20 @@ const JS = String.raw`'use strict';
     figures();
     picker();
     map();
+    // While a run counts up, ask again every 5 minutes: the run's rate changes, and it ends.
+    if (stats.live) setTimeout(refreshFigures, 5 * 60_000);
     $('note').textContent = 'Each country’s ' + fmt(stats.depth) + ' best-ranked domains (Tranco and Common Crawl); the CMS and site builders found on them. As of ' + new Date(stats.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) + '.';
+  }
+
+  async function refreshFigures() {
+    try {
+      const res = await fetch('/public/api/stats', { credentials: 'same-origin' });
+      if (!res.ok) throw new Error();
+      const next = await res.json();
+      stats = { ...stats, totals: next.totals, at: next.at, now: next.now, live: next.live };
+      figures();
+    } catch { /* keep counting with what we have */ }
+    if (stats.live) setTimeout(refreshFigures, 5 * 60_000);
   }
 
   // ---- Check a website ----

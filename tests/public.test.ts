@@ -6,7 +6,7 @@ import { address, sendgridMailer } from '../src/mail.js';
 import { AccessRequests, parseRequest } from '../src/requests.js';
 import { createWebStackAtlas } from '../src/scan/index.js';
 import type { SiteFetcher } from '../src/scan/http.js';
-import { HourlyLimit } from '../src/scan/public.js';
+import { HourlyLimit, liveRate } from '../src/scan/public.js';
 import { MemoryScanStore } from '../src/scan/store.js';
 import { startScanStandIn, type ScanStandIn } from './standin/scan.js';
 import { API, AUTH, testConfig, uiHeaders } from './helpers.js';
@@ -84,6 +84,8 @@ describe('public page', () => {
     expect(res.headers.get('cache-control')).toBe('no-store');
     const data = (await res.json()) as { depth: number; totals: Record<string, number>; systems: unknown[]; countries: unknown[] };
     expect(data.depth).toBe(2000);
+    expect(data).toMatchObject({ live: null });
+    expect(typeof (data as unknown as { now: string }).now).toBe('string');
     expect(Object.keys(data.totals).sort()).toEqual(['countries', 'found', 'known', 'multilingual', 'scannedEver', 'sitesFoundEver']);
     expect(Array.isArray(data.countries)).toBe(true);
   });
@@ -222,6 +224,15 @@ describe('mail and requests', () => {
     expect(b.id).toBe(a.id);
     expect(q.list()).toHaveLength(1);
     expect(q.list()[0].company).toBe('Navy');
+  });
+
+  it('counts up only while a run over new domains is going, at its rate', () => {
+    const job = { status: 'running' as const, filter: { source: null, unscanned: true }, processed: 1000, matches: 450, rate: 3.4 };
+    expect(liveRate(job)).toEqual({ perSecond: 1.53 });
+    expect(liveRate(null)).toBeNull();
+    expect(liveRate({ ...job, status: 'paused' })).toBeNull();
+    expect(liveRate({ ...job, filter: { source: null, unscanned: false, found: true } })).toBeNull();
+    expect(liveRate({ ...job, processed: 10, matches: 5 })).toBeNull();
   });
 
   it('counts in a sliding hour', () => {
