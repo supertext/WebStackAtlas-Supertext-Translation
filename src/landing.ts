@@ -217,13 +217,13 @@ const COMPARE_HTML = String.raw`<!doctype html>
           <td data-tool="W3Techs">—</td>
           <td data-tool="Similarweb">—</td></tr>
         <tr><th scope="row">Lists and exports</th>
-          <td class="us" data-tool="Web Stack Atlas">CSV for Supertext staff and partners</td>
+          <td class="us" data-tool="Web Stack Atlas"><a href="/#access">Ask for access</a></td>
           <td data-tool="BuiltWith">CSV on every plan; API</td>
           <td data-tool="Wappalyzer">Lead lists, CRM enrichment, API</td>
           <td data-tool="W3Techs">No lists of sites</td>
           <td data-tool="Similarweb">Datasets, API, Salesforce</td></tr>
         <tr><th scope="row">Price</th>
-          <td class="us" data-tool="Web Stack Atlas">Public part free; the rest on request, not sold</td>
+          <td class="us" data-tool="Web Stack Atlas"><a href="https://github.com/supertext/WebStackAtlas-Supertext-Translation">Open source</a> (MIT); the data: <a href="/#access">ask for access</a></td>
           <td data-tool="BuiltWith">Basic $295, Pro $495, Team $950 a month</td>
           <td data-tool="Wappalyzer">Pro $250, Business $450, Enterprise from $850 a month</td>
           <td data-tool="W3Techs">Free</td>
@@ -244,7 +244,7 @@ const COMPARE_HTML = String.raw`<!doctype html>
       <div><dt>Built for Switzerland and Europe</dt><dd>Every Swiss and Liechtenstein domain we can find, and each European country’s best-ranked sites to the same depth, so a share in Lithuania means the same as one in Germany.</dd></div>
       <div><dt>Company and agency</dt><dd>The company from the Swiss commercial register, and the web agency credited on the site: who decides, and who would build it.</dd></div>
       <div><dt>Languages first</dt><dd>How many languages a site has, which ones, and which translation tool it uses already.</dd></div>
-      <div><dt>Evidence you can check</dt><dd>Every finding comes with what gave it away: the file path, header, cookie or DNS record.</dd></div>
+      <div><dt>Evidence you can check</dt><dd>Every finding comes with what gave it away: the file path, header, cookie or DNS record. The detection rules are <a href="https://github.com/supertext/WebStackAtlas-Supertext-Translation">open source</a>.</dd></div>
     </dl>
   </div>
 </section>
