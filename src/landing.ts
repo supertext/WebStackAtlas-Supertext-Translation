@@ -662,7 +662,6 @@ export function landingRoutes(): Hono {
   });
   r.get('/', (c) => c.body(HTML, 200, headers('text/html; charset=utf-8')));
   r.get('/compare', (c) => c.body(COMPARE_HTML, 200, headers('text/html; charset=utf-8')));
-  r.get('/builtwith-alternative', (c) => c.redirect('/compare', 301));
   r.get('/landing.js', (c) => c.body(JS, 200, headers('text/javascript; charset=utf-8')));
   r.get('/landing.css', (c) => c.body(CSS, 200, headers('text/css; charset=utf-8')));
   return r;

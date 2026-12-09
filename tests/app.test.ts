@@ -77,8 +77,5 @@ describe('compare page', () => {
     expect(html).toContain('BuiltWith');
     expect(html).not.toMatch(/<script|\sstyle="/);
     expect(await (await a.request('/')).text()).toContain('href="/compare"');
-    const old = await a.request('/builtwith-alternative');
-    expect(old.status).toBe(301);
-    expect(old.headers.get('location')).toBe('/compare');
   });
 });
