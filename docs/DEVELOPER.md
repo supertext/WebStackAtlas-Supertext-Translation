@@ -219,6 +219,7 @@ Dependabot opens weekly PRs: minor and patch grouped, Actions grouped, majors on
 
 ## Releasing
 
+- **OpenSSF Best Practices badge** ([project 17925](https://www.bestpractices.dev/projects/17925), badge in the README): a self-assessment on bestpractices.dev, edited by Remy's GitHub account. It points to `CONTRIBUTING.md`, `SECURITY.md`, the tests, CI and these checks; when one of them changes, update the answers there too.
 `package.json` holds the version; `/health` reports it.
 
 1. Move the *Unreleased* entries in `CHANGELOG.md` under `## X.Y.Z — YYYY-MM-DD`, leaving *Unreleased* empty.

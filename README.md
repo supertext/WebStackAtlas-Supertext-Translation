@@ -1,5 +1,7 @@
 # Web Stack Atlas
 
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17925/badge)](https://www.bestpractices.dev/projects/17925)
+
 An internal Supertext service that finds websites running a system Supertext integrates with (CMS, shop, PIM, help desk, marketing and more), in Switzerland, Liechtenstein and 30 other European countries. For each site it shows what it runs and how it was recognised, its languages, the company behind it (Swiss commercial register), the web agency that built it and a lead score. Reports compare systems and languages across countries.
 
 - **Use it:** https://www.webstackatlas.com, sign in with your Supertext account. [User guide](docs/USER_GUIDE.md).
@@ -8,6 +10,10 @@ An internal Supertext service that finds websites running a system Supertext int
 - **Work on it:** Node 22, TypeScript, Hono, Postgres. [Developer guide](docs/DEVELOPER.md).
 
 Until 26 November 2026 this was the *stack scan* tool of the [Supertext Agent Toolbox](https://github.com/supertext/Supertext-Agent-Toolbox).
+
+## Contributing
+
+Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
