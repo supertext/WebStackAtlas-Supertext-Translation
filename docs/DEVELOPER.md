@@ -44,7 +44,7 @@ Node 22, TypeScript, [Hono](https://hono.dev), `pg`. One process, one replica on
 | --- | --- | --- |
 | `GET /health` | public | `{"status":"ok","version"}` |
 | `GET /`, `/landing.js`, `/landing.css` | public | the public page, static files, same strict CSP |
-| `GET /compare` | public | Web Stack Atlas compared with BuiltWith, Wappalyzer, W3Techs and Similarweb (`COMPARE_HTML` in `landing.ts`, no script); `/builtwith-alternative` redirects there. Every vendor fact on it is from the vendor's own page, linked under *Sources* with the date checked: re-check them when you edit the page |
+| `GET /compare` | public | Web Stack Atlas compared with BuiltWith, Wappalyzer, W3Techs and Similarweb (`COMPARE_HTML` in `landing.ts`, no script). Every vendor fact on it is from the vendor's own page, linked under *Sources* with the date checked: re-check them when you edit the page |
 | `GET /public/api/example` | public | one random example site (systems, languages, title, scan date) |
 | `GET /public/api/stats` | public | aggregates per country (each country's best ranked 2,000 domains, cached 10 minutes): counts and shares, no domains |
 | `POST /public/api/scan`, `POST /public/api/access-request` | public | header `X-Web-Stack-Atlas-Public: 1` **and** `Origin` equal to `PUBLIC_URL`'s (`403 forbidden` otherwise), rate limited per IP (`429 rate_limited`) |
@@ -159,7 +159,7 @@ A domain is a result when it has a tool that isn't *context* (`microsoft-365`, `
 - [GitLab Pages custom domains](https://docs.gitlab.com/user/project/pages/custom_domains_ssl_tls_certification/)
 - [Notion: Connect a custom domain with Notion Sites](https://www.notion.com/help/connect-a-custom-domain-with-notion-sites) (CNAME to `external.notion.site.` plus a TXT record)
 - [Paligo: Custom domains](https://docs.paligo.net/en/custom-domains.html)
-- [CO art. 727a (English)](https://lawbrary.ch/law/art/OR-v2025.10-en-art-727a) and [law.ch on opting out since 2025](https://law.ch/lawnews/2025/08/verzicht-auf-eingeschraenkte-revision-sog-opting-out-nur-fuer-kuenftige-geschaeftsjahre-hr-anmeldung-vor-beginn-des-geschaeftsjahres/)
+- [CO art. 727a (Fedlex, English)](https://www.fedlex.admin.ch/eli/cc/27/317_321_377/en#art_727_a) and [law.ch on opting out since 2025](https://law.ch/lawnews/2025/08/verzicht-auf-eingeschraenkte-revision-sog-opting-out-nur-fuer-kuenftige-geschaeftsjahre-hr-anmeldung-vor-beginn-des-geschaeftsjahres/)
 
 ## Supertext sign-in
 

@@ -287,8 +287,9 @@ const HTML = `<!doctype html>
           </div>
         </div>
         <div class="table-wrap">
-          <table class="results">
-            <thead><tr><th class="num">#</th><th>Domain</th><th>Lead</th><th>Integrations</th><th>Company</th><th>Languages</th><th>Title</th></tr></thead>
+          <table class="results sites">
+            <colgroup><col class="c-num"><col class="c-dom"><col class="c-lead"><col class="c-tools"><col class="c-co"><col class="c-lang"></colgroup>
+            <thead><tr><th class="num">#</th><th>Domain</th><th>Lead</th><th>Integrations</th><th>Company</th><th>Languages</th></tr></thead>
             <tbody id="d-rows"></tbody>
           </table>
         </div>
@@ -366,6 +367,7 @@ const HTML = `<!doctype html>
     </div>
     <div class="table-wrap">
       <table class="results domains" aria-describedby="dom-h">
+        <colgroup><col class="c-dom"><col class="c-from"><col class="c-scan"><col class="c-tools"><col class="c-lang"><col class="c-co"><col class="c-tags"></colgroup>
         <thead><tr><th>Domain</th><th>From</th><th>Last scan</th><th>Integrations</th><th>Languages</th><th>Company</th><th>Tags</th></tr></thead>
         <tbody id="dom-rows"></tbody>
       </table>
@@ -1042,7 +1044,8 @@ table.results { width: 100%; min-width: 860px; border-collapse: collapse; font-s
 .results.countries tfoot td { font-weight: 600; color: var(--heading); border-top: 1px solid var(--line); }
 .results.countries td .link { font-weight: 600; }
 /* At most two lines, so a long title doesn't widen the table past the card; the whole title on hover. */
-.results td.title .clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.results .site-title { margin-top: 6px; font-size: 12.5px; color: var(--ink-2); }
+.results .site-title .clamp, .results td.title .clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .tools-cell .chips { display: flex; flex-wrap: wrap; gap: 5px; max-width: 520px; }
 button.chip { cursor: pointer; font: inherit; font-size: 12.5px; font-weight: 500; }
 button.chip:hover { background: var(--line); }
@@ -1222,10 +1225,31 @@ table.domains.loading tbody { opacity: .45; }
   .sort-by .field.num { flex: 0 0 96px; width: 96px; }
   .results-head .actions .btn { flex: 1 1 100%; }
 }
+/* The sites and domains tables always fit their card: fixed column shares, content wraps inside a column
+   (long domains, company names, titles), so no column ends up behind a scrollbar at the table's bottom. */
+table.sites, table.domains { table-layout: fixed; min-width: 0; }
+table.sites th, table.domains th { white-space: normal; }
+.results.sites td, .results.domains td { min-width: 0; overflow-wrap: break-word; }
+.results.sites td.num { white-space: nowrap; }
+.results.sites td.dom a, .results.domains td.dom a { white-space: normal; overflow-wrap: break-word; }
+.results.sites td.lead-cell { max-width: none; }
+.results.sites .chip, .results.domains .chip { max-width: 100%; white-space: normal; text-align: left; overflow-wrap: anywhere; }
+.results.sites .c-num { width: 72px; }
+.results.sites .c-dom { width: 20%; }
+.results.sites .c-lead { width: 12%; }
+.results.sites .c-tools { width: 29%; }
+.results.sites .c-co { width: 21%; }
+.results.domains .c-dom { width: 20%; }
+.results.domains .c-from { width: 10%; }
+.results.domains .c-scan { width: 12%; }
+.results.domains .c-tools { width: 26%; }
+.results.domains .c-lang { width: 92px; }
+.results.domains .c-co { width: 16%; }
 /* Too narrow for every column (a laptop with the form beside it): one card per site, as on a phone, instead of a
    table whose right side hides behind a scrollbar at its bottom. */
 .table-wrap { container-type: inline-size; }
-@container (max-width: 940px) {
+@container (max-width: 900px) {
+  .results colgroup { display: none; }
   table.results, .results tbody, .results tr, .results td { display: block; min-width: 0; width: 100%; }
   .results thead { display: none; }
   .results tr { padding: 16px 20px; border-top: 1px solid var(--line-soft); }
@@ -1386,6 +1410,8 @@ const JS = `'use strict';
     return el;
   }
   const fmt = (n) => Number(n || 0).toLocaleString('de-CH');
+  /** A domain that may wrap after its dots ("feldschloesschen." / "ch"), never in the middle of a name. */
+  const breakable = (domain) => String(domain).split('.').flatMap((part, i, all) => (i < all.length - 1 ? [part + '.', document.createElement('wbr')] : [part]));
 
   // ---- Site icons: the service fetches and caches them; the letter stays when a site has none ----
   const iconUrls = new Map();
@@ -2352,7 +2378,7 @@ const JS = `'use strict';
       const r = d.result;
       return h('tr', {},
         h('td', { class: 'dom' }, h('div', { class: 'dom-in' }, siteAvatar(d.domain),
-          h('div', {}, h('a', { href: 'https://' + d.domain + '/', target: '_blank', rel: 'noopener noreferrer' }, d.domain), ranks ? h('div', { class: 'hint' }, ranks) : null))),
+          h('div', {}, h('a', { href: 'https://' + d.domain + '/', target: '_blank', rel: 'noopener noreferrer' }, breakable(d.domain)), ranks ? h('div', { class: 'hint' }, ranks) : null))),
         h('td', { class: 'src' }, h('div', { class: 'chips' }, [...new Set(d.sources.map(sourceName))].map((n) => h('span', { class: 'chip src-chip' }, n)))),
         h('td', { class: 'scan' }, d.lastScannedAt ? when(d.lastScannedAt) : h('span', { class: 'none' }, 'Not scanned'), isAdmin ? scanOneButton(d) : null),
         tools.length
@@ -2791,18 +2817,19 @@ const JS = `'use strict';
     const rows = page.rows.map((r, i) => h('tr', {},
       h('td', { class: 'num' }, fmt(offset + i + 1)),
       h('td', { class: 'dom' }, h('div', { class: 'dom-in' }, siteAvatar(r.domain),
-        h('div', {}, h('a', { href: 'https://' + r.domain + '/', target: '_blank', rel: 'noopener noreferrer' }, r.domain),
+        h('div', {}, h('a', { href: 'https://' + r.domain + '/', target: '_blank', rel: 'noopener noreferrer' }, breakable(r.domain)),
           (r.tranco_rank || r.cc_hosts) ? h('div', { class: 'hint' }, [r.tranco_rank ? 'Tranco #' + fmt(Number(r.tranco_rank)) : '', r.cc_hosts && Number(r.cc_hosts) > 1 ? fmt(Number(r.cc_hosts)) + ' subdomains' : ''].filter(Boolean).join(' · ')) : null))),
       leadCell(r),
       toolsCell(r),
-      h('td', { class: r.company || r.uid || r.agency ? 'co' : 'co no-co' },
+      h('td', { class: r.company || r.uid || r.agency || r.title ? 'co' : 'co no-co' },
         r.company || r.uid ? h('div', { class: 'name' }, r.company || r.uid, r.match === 'name' ? h('span', { class: 'hint' }, ' (name match)') : null) : h('span', { class: 'none', 'aria-label': 'No company' }, '—'),
         r.company && (r.size_hint || r.founded) ? h('div', { class: 'hint' }, [r.size_hint, r.founded && 'registered ' + (r.founded.startsWith('before') ? r.founded : r.founded.slice(0, 4)), r.capital].filter(Boolean).join(' · ')) : null,
         r.tags ? h('div', { class: 'hint tags' }, r.tags) : null,
         r.agency ? h('div', { class: 'hint agency', title: r.agency_detail || '' }, 'Agency: ',
-          h('button', { type: 'button', class: 'link', onclick: () => showAgency(agencyKeyOf(r), r.agency) }, r.agency)) : null),
-      h('td', {}, langPills(r)),
-      h('td', { class: 'title', title: r.title }, h('span', { class: 'clamp' }, r.title))));
+          h('button', { type: 'button', class: 'link', onclick: () => showAgency(agencyKeyOf(r), r.agency) }, r.agency)) : null,
+        // The page title, under the company (it used to be a column of its own).
+        r.title ? h('div', { class: 'site-title', title: r.title }, h('span', { class: 'clamp' }, r.title)) : null),
+      h('td', {}, langPills(r))));
     $('d-rows').replaceChildren(...rows);
     const searched = $('d-q').value.trim();
     if (!rows.length) $('d-rows').append(h('tr', {}, h('td', { colspan: 7, class: 'hint' }, searched ? 'No domain with “' + searched + '” in these results.' : 'No rows yet.')));
