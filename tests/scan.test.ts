@@ -233,12 +233,16 @@ describe('fingerprints', () => {
 });
 
 /** A DNS from a plain map, for scanDomain tests. */
-function mapDns(zone: Record<string, { TXT?: string[]; CNAME?: string }>): Dns {
+function mapDns(zone: Record<string, { TXT?: string[]; CNAME?: string; NS?: string[]; A?: string[]; PTR?: string }>): Dns {
   return {
     mode: 'udp',
     txt: async (n) => (zone[n] ? { records: zone[n].TXT ?? [], nx: false, error: null } : { records: [], nx: true, error: null }),
     cname: async (n) => zone[n]?.CNAME ?? null,
     resolves: async (n) => Boolean(zone[n]),
+    ns: async (n) => zone[n]?.NS ?? [],
+    a: async (n) => zone[n]?.A ?? [],
+    // Reverse names are kept under the IP address.
+    ptr: async (ip) => zone[ip]?.PTR ?? null,
   };
 }
 
@@ -1696,5 +1700,46 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('scan on Postgres', () => {
       for (const l of await store.lists()) await store.deleteList(l.id);
       await store.close();
     }
+  });
+});
+
+describe('Swiss web hosts', async () => {
+  const { CONTEXT_TOOLS, signalsFor } = await import('../src/scan/fingerprints.js');
+  const site = (url: string) => ({ html: '<html><head><meta name="generator" content="WordPress 6.7"></head></html>', url, status: 200, headers: {}, cookies: [] }) as Page;
+  const deps = (zone: Parameters<typeof mapDns>[0], url: string) => ({
+    dns: mapDns(zone), fetchSite: (async (u: string) => (u === url ? site(url) : null)) as SiteFetcher, akeneoCt: new Map(), subdomains: [], findUid: false,
+  });
+
+  it('reads the nameservers and the reverse DNS name of the site', async () => {
+    const row = await scanDomain('beck.ch', deps({
+      'beck.ch': { NS: ['ns1.cyon.ch', 'ns2.cyon.ch'], A: ['192.0.2.10'] },
+      '192.0.2.10': { PTR: 's123.cyon.net' },
+    }, 'https://beck.ch/'));
+    expect(row?.hosting.split(' ')).toContain('cyon');
+    expect(row?.evidence).toContain('cyon:ns(ns1.cyon.ch)+ptr(s123.cyon.net)');
+    expect(row?.details).toContain('a server named s123.cyon.net');
+  });
+
+  it('tells DNS and server apart when they are at different hosts', async () => {
+    const row = await scanDomain('mix.ch', deps({
+      'mix.ch': { NS: ['ns.hostpoint.ch', 'ns2.hostpoint.ch', 'ns3.hostpoint.ch'] },
+      'www.mix.ch': { A: ['192.0.2.20'] },
+      '192.0.2.20': { PTR: 'web01.nine.ch' },
+    }, 'https://www.mix.ch/'));
+    expect(row?.evidence).toContain('hostpoint:ns(ns.hostpoint.ch)');
+    expect(row?.evidence).toContain('nine:ptr(web01.nine.ch)');
+  });
+
+  it('is context only, skips www. behind a CNAME and ignores look-alike names', async () => {
+    const only = await scanDomain('bare.ch', { ...deps({ 'bare.ch': { NS: ['ns11.infomaniak.ch'] } }, 'https://bare.ch/'), fetchSite: (async (u: string) => (u === 'https://bare.ch/' ? { ...site(u), html: '<html></html>' } : null)) as SiteFetcher });
+    expect(only?.tools).toBe('infomaniak');
+    expect(CONTEXT_TOOLS.has('infomaniak')).toBe(true);
+    const cdn = await scanDomain('cdn.ch', deps({
+      'cdn.ch': { NS: ['ns1.notcyon.ch'] },
+      'www.cdn.ch': { CNAME: 'cdn.example.net', A: ['192.0.2.30'] },
+      '192.0.2.30': { PTR: 's1.cyon.net' },
+    }, 'https://www.cdn.ch/'));
+    expect(cdn?.hosting ?? '').not.toContain('cyon');
+    expect(signalsFor('hostpoint').map((s) => s.where).join(' ')).toContain('nameservers');
   });
 });

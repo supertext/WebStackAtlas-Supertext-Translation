@@ -580,7 +580,7 @@ const HTML = `<!doctype html>
   <aside class="rail">
     <section class="card pad" aria-labelledby="api-about-h">
       <h2 id="api-about-h">The API</h2>
-      <p class="sub-h">Look up a domain’s stored result, scan a domain now and list what Web Stack Atlas detects, from your own scripts and tools. Send the key in the <code>Authorization</code> header: <code>Bearer wsa_…</code>.</p>
+      <p class="sub-h">Look up a domain’s stored result, scan a domain now and list what Web Stack Atlas detects, from your own scripts and tools. SuperAdmins can also create keys that start and stop scans. Send the key in the <code>Authorization</code> header: <code>Bearer wsa_…</code>.</p>
       <p class="api-links"><a href="/api/docs" target="_blank" rel="noopener">API documentation</a> · <a href="/api/v1/openapi.json" target="_blank" rel="noopener">OpenAPI file</a></p>
       <p class="hint">A key can see what you can see here, and it stops working when it expires or is revoked. Keep it like a password: never in an address, a chat or a repository.</p>
     </section>
@@ -600,6 +600,7 @@ const HTML = `<!doctype html>
         </select>
         <button type="submit" class="btn btn-primary">Create key</button>
       </form>
+      <label class="choice key-run" id="key-run-wrap" hidden><input type="checkbox" id="key-run"> <span>Allow starting and stopping scans<br><span class="hint">SuperAdmins only. The key keeps this right until it expires or is revoked, so give it a short life.</span></span></label>
       <div id="key-new" class="key-new" hidden>
         <p><strong>Copy your new key now.</strong> It won’t be shown again.</p>
         <div class="key-copy"><code id="key-value"></code><button type="button" id="key-copy" class="btn btn-sm">Copy</button></div>
@@ -1220,6 +1221,8 @@ dialog#how::backdrop { background: rgba(20, 20, 19, .5); }
 .sc-sys .cat { color: var(--muted); font-size: 13px; }
 .sc-sys .ev { color: var(--muted); font-size: 13px; margin-top: 2px; }
 .key-form .key-days { flex: 0 0 9.5rem; width: 9.5rem; }
+.key-run { margin-top: 12px; }
+.key-runs { font-weight: 600; }
 .key-new { margin-top: 16px; padding: 14px 16px; border-radius: 10px; background: var(--chip); }
 .key-new p { margin: 0 0 8px; }
 .key-copy { display: flex; gap: 10px; align-items: center; }
@@ -2390,7 +2393,7 @@ const JS = `'use strict';
     const sub = (showOwner ? (k.owner.name || k.owner.email || 'Someone') + ' · ' : '') + k.prefix + '… · created ' + when(k.createdAt)
       + ' · ' + (expired ? 'expired ' : 'expires ') + when(k.expiresAt) + ' · ' + (k.lastUsedAt ? 'last used ' + when(k.lastUsedAt) : 'never used');
     return h('li', {},
-      h('div', { class: 'body' }, h('span', { class: 'name' }, k.name + (expired ? ' (expired)' : '')), h('span', { class: 'sub' }, sub)),
+      h('div', { class: 'body' }, h('span', { class: 'name' }, k.name + (expired ? ' (expired)' : '')), k.canRun ? h('span', { class: 'sub key-runs' }, 'May start and stop scans') : null, h('span', { class: 'sub' }, sub)),
       h('button', { type: 'button', class: 'btn btn-ghost btn-sm btn-danger', 'aria-label': 'Revoke ' + k.name, onclick: () => {
         if (confirm('Revoke the key “' + k.name + '”? Scripts using it stop working at once.')) revokeKey(k.id);
       } }, 'Revoke'));
@@ -2399,6 +2402,7 @@ const JS = `'use strict';
     const mine = data.keys.map((k) => keyItem(k, false));
     $('key-list').replaceChildren(...(mine.length ? mine : [h('li', { class: 'hint' }, 'No keys yet. Create one above.')]));
     $('keys-all-card').hidden = !data.all;
+    $('key-run-wrap').hidden = !data.all;
     if (data.all) {
       const all = data.all.map((k) => keyItem(k, true));
       $('key-all').replaceChildren(...(all.length ? all : [h('li', { class: 'hint' }, 'Nobody has a key yet.')]));
@@ -2413,11 +2417,12 @@ const JS = `'use strict';
     e.preventDefault();
     $('key-error').textContent = '';
     try {
-      const data = await (await api('/keys', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: $('key-name').value, days: Number($('key-days').value) }) })).json();
+      const data = await (await api('/keys', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: $('key-name').value, days: Number($('key-days').value), ...($('key-run').checked && !$('key-run-wrap').hidden ? { canRun: true } : {}) }) })).json();
       $('key-value').textContent = data.key;
       $('key-new').hidden = false;
       $('key-copy').textContent = 'Copy';
       $('key-name').value = '';
+      $('key-run').checked = false;
       renderKeys(data);
     } catch (err) {
       if (err.message !== 'unauthorized') $('key-error').textContent = err.message;

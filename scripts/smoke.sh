@@ -107,6 +107,10 @@ api_key=$(api -H 'Content-Type: application/json' --data '{"name":"smoke","days"
 [ "$(curl -s -o /dev/null -w '%{http_code}' "$base/api/v1/technologies?api_key=$api_key")" = 400 ] || fail "API key in the address"
 curl -s -H "Authorization: Bearer $api_key" "$base/api/v1/technologies" | grep -q '"id":"webflow"' || fail "API technologies"
 curl -s -H "Authorization: Bearer $api_key" "$base/api/v1/domains/wp.ch" | grep -q '"id":"wordpress"' || fail "API domain look-up"
+[ "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $api_key" "$base/api/v1/runs")" = 403 ] || fail "API runs with a plain key"
+run_key=$(api -H 'Content-Type: application/json' --data '{"name":"smoke runs","days":30,"canRun":true}' "$base/ui/web-stack-atlas/api/keys" | field "b=>b.key")
+[[ "$run_key" == wsa_* ]] || fail "create API key that may start runs"
+curl -s -H "Authorization: Bearer $run_key" "$base/api/v1/runs" | grep -q '"runs":\[' || fail "API runs list"
 
 # Nothing secret in the service's log.
 logs=$(cat "$work/app.log")
@@ -115,6 +119,7 @@ grep -qE "code=|state=|v2\.|eyJ" <<<"$logs" && fail "sign-in code, state, cookie
 grep -qF "$mail_key" <<<"$logs" && fail "SendGrid key in log"
 grep -qiE "grace|smoke@example" <<<"$logs" && fail "access request details in log"
 grep -qF "$api_key" <<<"$logs" && fail "API key in log"
+grep -qF "$run_key" <<<"$logs" && fail "API key (runs) in log"
 grep -qiE "lena\.smoke|lena%40" <<<"$logs" && fail "member address in log"
 grep -qF "${api_key:4:20}" <<<"$logs" && fail "part of the API key in log"
 

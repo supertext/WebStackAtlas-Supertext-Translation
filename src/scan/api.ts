@@ -9,7 +9,7 @@ import { parseDetails } from './keep.js';
 import { CATEGORY_NAMES, HourlyLimit, SCAN_TLDS } from './public.js';
 import type { PluginCatalog } from './plugins.js';
 import type { Runner } from './runner.js';
-import type { ScanStore } from './store.js';
+import type { Job, ScanStore } from './store.js';
 
 /**
  * The API for scripts and tools (/api/v1, see docs/USER_GUIDE.md → API): a domain's stored result, a
@@ -18,13 +18,36 @@ import type { ScanStore } from './store.js';
  * The domain of a look-up is in the path (it is no secret); scans take it in the body.
  */
 
+/** Runs, as the staff page starts and stops them (index.ts): the same checks for both. */
+export interface RunControl {
+  list(): Promise<RunView[]>;
+  get(id: string): Promise<RunView>;
+  create(body: Record<string, unknown>): Promise<RunView>;
+  cancel(id: string): Promise<{ job: RunView; cancelling: boolean }>;
+}
+type RunView = Job & { counts: Record<string, number> };
+
 export interface ApiDeps {
   config: Config;
   store: ScanStore;
   runner: Runner;
   plugins: PluginCatalog;
   activity: Activity;
+  runs: RunControl;
 }
+
+/** A run as the API shows it: what was chosen, where it stands, what it found so far. */
+export function runView(j: RunView) {
+  return {
+    id: j.id, name: j.name, status: j.status, list: j.listId, listName: j.listName, pick: j.pick, limit: j.limit,
+    filter: j.filter ?? null, only: j.only, subdomains: j.subdomains, companyData: j.enrich, akeneoCertificates: j.ct,
+    total: j.total, processed: j.processed, matches: j.matches, errors: j.errors, rate: j.rate,
+    createdAt: j.createdAt, startedAt: j.startedAt, finishedAt: j.finishedAt, error: j.error, counts: j.counts,
+  };
+}
+
+/** The body of POST /runs as the staff form sends it (index.ts checks it); unknown fields are refused. */
+const RUN_FIELDS = new Set(['list', 'source', 'unscanned', 'found', 'nothing', 'countries', 'trial', 'perCountry', 'pick', 'only', 'subdomains', 'companyData', 'akeneoCertificates', 'name']);
 
 export interface ApiSystem {
   id: string;
@@ -84,7 +107,7 @@ export function apiView(domain: string, row: Row | null, lastTools: string[], sc
 const BAD_DOMAIN = 'Send a domain such as example.ch (the 32 country domains Web Stack Atlas covers, .com, .eu, .org and a few more).';
 
 export function apiRoutes(deps: ApiDeps): Hono {
-  const { config, store, runner, plugins, activity } = deps;
+  const { config, store, runner, plugins, activity, runs } = deps;
   const api = new Hono();
   const calls = new HourlyLimit(config.api.requestsPerHour);
   const scans = new HourlyLimit(config.api.scansPerHour);
@@ -131,6 +154,51 @@ export function apiRoutes(deps: ApiDeps): Hono {
     if (row === 'busy') throw new ToolError(429, 'busy', 'Three domains are being scanned already; try again in a moment.');
     activity.info('web-stack-atlas', `${domain} scanned through the API (key “${key.name}”; not on a list, not stored).`);
     return c.json({ ...apiView(domain, row, [], new Date().toISOString(), plugins), stored: false });
+  });
+
+  // ---- Runs: keys a SuperAdmin allowed to start scans (canRun) ----
+  const mayRun = (c: Context) => {
+    const key = keyOf(c);
+    if (!key.canRun) throw new ToolError(403, 'runs_not_allowed', 'This key may not start or stop scans. A SuperAdmin can create one that may (API tab, "Allow starting scans").');
+    return key;
+  };
+  const ownerName = (key: ApiKey) => `${key.owner.name ?? 'someone'}’s key “${key.name}”`;
+
+  api.get('/runs', async (c) => {
+    mayRun(c);
+    return c.json({ runs: (await runs.list()).map(runView) });
+  });
+
+  api.get('/runs/:id', async (c) => {
+    mayRun(c);
+    return c.json({ run: runView(await runs.get(c.req.param('id').slice(0, 100))) });
+  });
+
+  api.post('/runs', async (c) => {
+    const key = mayRun(c);
+    const raw = await c.req.text();
+    let input: unknown;
+    try {
+      input = raw.length <= 10_000 ? JSON.parse(raw) : null;
+    } catch {
+      input = null;
+    }
+    if (!input || typeof input !== 'object' || Array.isArray(input)) throw new ToolError(400, 'invalid_request', 'Send JSON, e.g. {"list": "all", "countries": ["ch"], "found": true}.');
+    const body = input as Record<string, unknown>;
+    const unknown = Object.keys(body).filter((k) => !RUN_FIELDS.has(k));
+    if (unknown.length) throw new ToolError(400, 'invalid_request', `Unknown fields: ${unknown.join(', ')}.`);
+    // The API's names for the staff form's switches (enrich, ct); the form's defaults otherwise, except company data (off).
+    const { companyData, akeneoCertificates, ...rest } = body;
+    const run = await runs.create({ ...rest, enrich: companyData === true, ct: akeneoCertificates !== false });
+    activity.info('web-stack-atlas', `Scan "${run.name}" started through the API (${ownerName(key)}).`);
+    return c.json({ run: runView(run) }, 201);
+  });
+
+  api.post('/runs/:id/stop', async (c) => {
+    const key = mayRun(c);
+    const r = await runs.cancel(c.req.param('id').slice(0, 100));
+    activity.info('web-stack-atlas', `Scan "${r.job.name}" stopped through the API (${ownerName(key)}).`);
+    return c.json({ run: runView(r.job), stopping: r.cancelling }, r.cancelling ? 202 : 200);
   });
 
   /** What Web Stack Atlas detects, with Supertext's plugin for each and how it is recognised. */

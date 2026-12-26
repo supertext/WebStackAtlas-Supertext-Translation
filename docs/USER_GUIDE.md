@@ -73,8 +73,11 @@ Not the SWITCH .ch zone file: SWITCH allows it only for fighting cybercrime and 
 | Front-end frameworks (context) | `react` (Next.js, Gatsby and Remix sites count too), `vuejs` (Nuxt too), `angular`, `angularjs`, `svelte`, `sveltekit`, `remix` (Remix / React Router), `alpinejs`, `htmx` |
 | Web servers (context) | `nginx`, `apache`, `iis`, `litespeed`, `caddy`, `openresty`, `express` (Node.js), `kestrel` (ASP.NET Core) |
 | Hosting (context) | `vercel`, `netlify`, `railway`, `fly-io`, `render`, `github-pages`, `cloudflare-pages`, `bolt` (bolt.new), `lovable`, `cloudflare` (CDN in front of the site) |
+| Swiss web hosts (context) | `hostpoint`, `infomaniak`, `cyon`, `nine`, `metanet`, `hosttech`, `green-ch`, `novatrend`, `webland`, `hostfactory`, `kreativmedia`, `swizzonic`, `netzone`, `exoscale` and `cloudscale` (clouds), `iway` |
 
 Workplace tools are on a large share of all domains (Microsoft 365 on about a third of the top Swiss sites). They're filled in for every result but don't make a domain a result by themselves, unless you tick them under *Keep sites with*. The same goes for front-end frameworks, web servers and hosting (from the response headers, where `www.` points, or a host's verification record such as Lovable's `_lovable`; Replit isn't detected, it documents no fixed record): they describe a site (and show in the public website check) but aren't a reason to contact it. Frameworks are read from the page the server sends, so a site built only in the browser shows none; the web server comes from the `Server` header, which behind a CDN such as Cloudflare names the CDN, so no server is shown then. Sites scanned before 26 December 2026 show frameworks, servers, Webflow and the systems added that day (builders, WooCommerce, Shopware, Commerce Cloud, SAP Commerce, the CMS and translation tools above) after their next scan. Not detected: FirstSpirit (no fixed marker) and MotionPoint's enterprise proxy (no documented trace).
+
+**Swiss web hosts** come from two DNS records of sites that have a homepage: the domain's nameservers (`ns1.cyon.ch`: the DNS is managed at cyon, usually together with the web hosting and e-mail, but not always) and the reverse DNS name of the website's IP address (`s123.cyon.net`: the server is at cyon). The evidence says which: `ns(…)`, `ptr(…)` or both. A site behind a CDN, or with DNS at one host and the server at another, shows what each record says (DNS at Hostpoint, server at Nine). Hosts without their own nameservers or server names (resellers, hosting on AWS or Azure) aren't shown. Sites scanned before 27 December 2026 show their Swiss host after their next scan.
 
 Every integration on the integrations site that leaves a trace on a website is covered, including those in development (Webflow, Wix, Mailchimp, Drupal API v2: the same sites as Drupal), on the roadmap or requested. Not scanned, because they leave no trace on a website or in DNS: Plytix, Quanos, MadCap IXIA CCMS, Trados Studio, MultiTerm, Quickterm, TermWeb, CorelDRAW, UiPath, Blackbird, BeLazy, Looker, Gemini, Llama, Cohere, Grok, Snowflake CoWork and plain Git. Some signals are weak (a GitHub link, a Power BI entry in a security header, the Adobe record): the evidence column says which one it was.
 
@@ -122,7 +125,7 @@ They don't see company data, agencies, lead scores, upload lists or tags, the Re
 
 ## API
 
-For your own scripts and tools: look up a domain's latest result, scan a domain now, and list everything Web Stack Atlas recognises. The full reference, with examples, is at **https://www.webstackatlas.com/api/docs** (the OpenAPI file: https://www.webstackatlas.com/api/v1/openapi.json).
+For your own scripts and tools: look up a domain's latest result, scan a domain now, list everything Web Stack Atlas recognises, and, with a key a SuperAdmin allowed to, start and stop runs. The full reference, with examples, is at **https://www.webstackatlas.com/api/docs** (the OpenAPI file: https://www.webstackatlas.com/api/v1/openapi.json).
 
 **Your key.** On the *API* tab, name a key after where it's used (*CRM sync*), choose 30 days, 90 days or a year, and *Create key*. Copy it at once: it's shown only this one time (only a fingerprint of it is stored). Everyone signed in can have 10 keys. *Revoke* stops a key at once. SuperAdmins also see everyone's keys under *Everyone's keys* and can revoke them, e.g. when someone leaves. A key can see what its owner can see on the page; it stops working when it expires, is revoked, or when its owner was let in by the *Access* list and the entry is removed.
 
@@ -137,6 +140,21 @@ curl -H "Authorization: Bearer $WSA_KEY" https://www.webstackatlas.com/api/v1/te
 - `GET /api/v1/domains/{domain}`: the latest stored result: systems (with category, whether context only, Supertext's plugin and its page, and the evidence in sentences), languages, title, final address, the company from the commercial register (Switzerland and Liechtenstein), the web agency and the lead score. `404 not_scanned` for a domain never scanned.
 - `POST /api/v1/scans` with `{"domain": "example.ch"}`: scans it now and answers the same, plus `stored`. Domains on the lists are stored (with company data), like *Scan now*; others are answered, not stored.
 - `GET /api/v1/technologies`: everything recognised, with category, plugin and signals.
+
+**Runs (SuperAdmins).** A SuperAdmin can tick *Allow starting and stopping scans* when creating a key; the key is marked *May start and stop scans*. It can then start runs like the *New scan* form, see where they stand and stop them:
+
+```
+curl -X POST -H "Authorization: Bearer $WSA_KEY" -H "Content-Type: application/json" \
+  -d '{"list": "all", "countries": ["ch", "li"], "found": true}' https://www.webstackatlas.com/api/v1/runs
+curl -H "Authorization: Bearer $WSA_KEY" https://www.webstackatlas.com/api/v1/runs/scan-2026-12-27-abc123
+curl -X POST -H "Authorization: Bearer $WSA_KEY" https://www.webstackatlas.com/api/v1/runs/scan-2026-12-27-abc123/stop
+```
+
+- `POST /api/v1/runs`: the form's choices as JSON: `list` (`all`, `tranco`, `commoncrawl` or an upload's id); with `all` also `source`, `countries`, and one of `unscanned`, `found`, `nothing`; a batch with `trial` (and `pick`: `top` or `random`, `perCountry`); `only` (technology ids); `subdomains` and `akeneoCertificates` (default on) and `companyData` (Zefix, default **off** through the API, it makes a run much slower); `name`. The same checks as the form; unknown fields are refused.
+- `GET /api/v1/runs` and `GET /api/v1/runs/{id}`: status, totals, domains per second and results per technology so far.
+- `POST /api/v1/runs/{id}/stop`: stops it for good; the results so far stay.
+
+Other keys get `403 runs_not_allowed`. The activity log names the key and its owner for every run started or stopped this way. A key can't learn that its owner lost the SuperAdmin role (there's no sign-in to check), so it keeps the right until it expires or is revoked: give such keys 30 days and revoke them when someone leaves. Before you release a new version, check that no run started this way is going (*Activity*, or `GET /api/v1/runs`).
 
 Per key and hour: 1,000 calls, of which 60 scans (Railway settings `API_REQUESTS_PER_HOUR`, `API_SCANS_PER_HOUR`). Three domains are scanned at a time across the service. A call with a key in the address (`?key=`, `?api_key=`, `?token=`, …) is refused: revoke that key, addresses end up in logs.
 

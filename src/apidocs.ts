@@ -13,7 +13,23 @@ const ERRORS: [code: string, status: number, when: string][] = [
   ['not_scanned', 404, 'The domain hasn’t been scanned yet; scan it with POST /scans.'],
   ['rate_limited', 429, 'The key’s calls or scans for this hour are used up.'],
   ['busy', 429, 'Three domains are being scanned already; try again in a moment.'],
+  ['runs_not_allowed', 403, 'The key may not start or stop scans (runs): only a key a SuperAdmin created with “Allow starting scans” may.'],
+  ['invalid_request', 400, 'The body of POST /runs isn’t valid: not JSON, an unknown field, or a choice that doesn’t fit (the message says which).'],
+  ['no_list', 400, 'The list of POST /runs doesn’t exist or is empty, or no domain matches the choice.'],
+  ['not_found', 404, 'No run with that id.'],
+  ['not_running', 409, 'The run can’t be stopped: it has finished, failed or was stopped already.'],
 ];
+
+const RUN_EXAMPLE = `{
+  "list": "all",
+  "source": null,
+  "found": true,
+  "countries": ["ch", "li"],
+  "subdomains": true,
+  "akeneoCertificates": true,
+  "companyData": false,
+  "name": "Switzerland, sites with a result"
+}`;
 
 const SYSTEM_EXAMPLE = `{
   "domain": "example.ch",
@@ -84,7 +100,7 @@ export const API_DOCS_HTML = String.raw`<!doctype html>
 <section class="hero doc-hero" aria-labelledby="api-h">
   <div class="hero-text">
     <h1 id="api-h">Web Stack Atlas API</h1>
-    <p class="lede">Ask for one website’s systems, languages, company and web agency, have a website scanned now, and list everything Web Stack Atlas recognises. For people with access to Web Stack Atlas, with a key they create themselves.</p>
+    <p class="lede">Ask for one website’s systems, languages, company and web agency, have a website scanned now, list everything Web Stack Atlas recognises, and, with a SuperAdmin’s key, start and stop scans of many domains. For people with access to Web Stack Atlas, with a key they create themselves.</p>
     <p class="small">Base address <code>https://www.webstackatlas.com/api/v1</code> · JSON · <a href="/api/v1/openapi.json">OpenAPI file</a> · version ${VERSION}</p>
   </div>
 </section>
@@ -126,6 +142,21 @@ export const API_DOCS_HTML = String.raw`<!doctype html>
   <h3 id="get-tech"><code>GET /technologies</code></h3>
   <p>Everything Web Stack Atlas recognises: id, name, category, whether it’s context only, Supertext’s plugin for it, and how it’s recognised (<code>signals</code>, the same as “How detection works” on the staff page).</p>
   <pre><code>curl -H "Authorization: Bearer $WSA_KEY" https://www.webstackatlas.com/api/v1/technologies</code></pre>
+
+  <h3 id="runs">Runs: <code>GET /runs</code>, <code>POST /runs</code>, <code>GET /runs/{id}</code>, <code>POST /runs/{id}/stop</code></h3>
+  <p>Start and stop scans of many domains, like the <em>New scan</em> form on the staff page. Only for keys a SuperAdmin created with <em>Allow starting scans</em> on the API tab; other keys get <code>403 runs_not_allowed</code>. Such a key keeps this right until it expires or is revoked: give it a short life. One run goes at a time; a new one waits behind the current one and replaces the finished ones in the list (their results stay with the domains).</p>
+  <pre><code>curl -X POST -H "Authorization: Bearer $WSA_KEY" -H "Content-Type: application/json" \
+  -d @run.json https://www.webstackatlas.com/api/v1/runs</code></pre>
+  <pre><code>${esc(RUN_EXAMPLE)}</code></pre>
+  <dl class="fields">
+    <div><dt><code>list</code></dt><dd><code>all</code> (all known domains), <code>tranco</code>, <code>commoncrawl</code> or the id of an upload.</dd></div>
+    <div><dt><code>source</code>, <code>countries</code></dt><dd>Only with <code>all</code>: one source (<code>tranco</code>, <code>commoncrawl</code>, <code>upload</code> or an upload’s id) and country domains (<code>["ch", "li"]</code>).</dd></div>
+    <div><dt><code>unscanned</code>, <code>found</code>, <code>nothing</code></dt><dd>Only with <code>all</code>, at most one: domains never scanned, domains with a result, or domains scanned with nothing found.</dd></div>
+    <div><dt><code>trial</code>, <code>pick</code>, <code>perCountry</code></dt><dd>A batch instead of everything: <code>trial</code> domains, the best ranked (<code>top</code>, default) or a <code>random</code> sample; <code>perCountry: true</code> for that many per country.</dd></div>
+    <div><dt><code>only</code></dt><dd>Technology ids (see <code>GET /technologies</code>) to keep; leave it out to keep every result.</dd></div>
+    <div><dt><code>subdomains</code>, <code>akeneoCertificates</code>, <code>companyData</code></dt><dd>Probe subdomains (default on), look Akeneo Cloud up in the certificate logs (default on), read company data from Zefix (default <em>off</em> here; it makes a run much slower).</dd></div>
+  </dl>
+  <p><code>GET /runs/{id}</code> shows where a run stands: <code>status</code> (<code>queued</code>, <code>running</code>, <code>enriching</code> (reading company data), <code>paused</code>, <code>done</code>, <code>failed</code>, <code>cancelled</code>), <code>total</code>, <code>processed</code>, <code>matches</code>, <code>errors</code>, domains per second (<code>rate</code>) and the results per technology so far (<code>counts</code>). <code>POST /runs/{id}/stop</code> stops it for good (the results found so far stay); <code>202</code> with <code>"stopping": true</code> while the running one winds down. The results are the domains’ results: look them up with <code>GET /domains/{domain}</code> or on the staff page.</p>
 </section>
 
 <section class="band" aria-labelledby="lim-h">
@@ -200,6 +231,39 @@ export function openApi(publicUrl: string) {
           },
         },
       },
+      '/runs': {
+        get: {
+          operationId: 'listRuns',
+          summary: 'The runs (scans of many domains): only keys that may start scans',
+          responses: { 200: { description: 'The runs', content: { 'application/json': { schema: { type: 'object', properties: { runs: { type: 'array', items: { $ref: '#/components/schemas/Run' } } } } } } }, 401: err, 403: err, 429: err },
+        },
+        post: {
+          operationId: 'startRun',
+          summary: 'Starts a run like the staff page’s New scan form',
+          requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/RunRequest' } } } },
+          responses: { 201: { description: 'The run, queued', content: { 'application/json': { schema: { type: 'object', properties: { run: { $ref: '#/components/schemas/Run' } } } } } }, 400: err, 401: err, 403: err, 429: err },
+        },
+      },
+      '/runs/{id}': {
+        get: {
+          operationId: 'getRun',
+          summary: 'Where a run stands',
+          parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+          responses: { 200: { description: 'The run', content: { 'application/json': { schema: { type: 'object', properties: { run: { $ref: '#/components/schemas/Run' } } } } } }, 401: err, 403: err, 404: err, 429: err },
+        },
+      },
+      '/runs/{id}/stop': {
+        post: {
+          operationId: 'stopRun',
+          summary: 'Stops a run for good (results so far stay)',
+          parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+          responses: {
+            200: { description: 'Stopped', content: { 'application/json': { schema: { type: 'object', properties: { run: { $ref: '#/components/schemas/Run' }, stopping: { type: 'boolean' } } } } } },
+            202: { description: 'Stopping (the running one winds down)', content: { 'application/json': { schema: { type: 'object', properties: { run: { $ref: '#/components/schemas/Run' }, stopping: { type: 'boolean' } } } } } },
+            401: err, 403: err, 404: err, 409: err, 429: err,
+          },
+        },
+      },
       '/technologies': {
         get: {
           operationId: 'listTechnologies',
@@ -235,6 +299,29 @@ export function openApi(publicUrl: string) {
             plugin: { type: ['string', 'null'], enum: ['live', 'planned', null] },
             link: { type: ['string', 'null'] },
             evidence: { type: 'array', items: { type: 'string' } },
+          },
+        },
+        RunRequest: {
+          type: 'object',
+          required: ['list'],
+          additionalProperties: false,
+          properties: {
+            list: { type: 'string', example: 'all' }, source: { type: ['string', 'null'] }, countries: { type: 'array', items: { type: 'string' }, example: ['ch', 'li'] },
+            unscanned: { type: 'boolean' }, found: { type: 'boolean' }, nothing: { type: 'boolean' },
+            trial: { type: 'integer', minimum: 1 }, pick: { type: 'string', enum: ['top', 'random'] }, perCountry: { type: 'boolean' },
+            only: { type: 'array', items: { type: 'string' } }, subdomains: { type: 'boolean', default: true }, akeneoCertificates: { type: 'boolean', default: true },
+            companyData: { type: 'boolean', default: false }, name: { type: 'string', maxLength: 100 },
+          },
+        },
+        Run: {
+          type: 'object',
+          properties: {
+            id: { type: 'string' }, name: { type: 'string' }, status: { type: 'string', enum: ['queued', 'running', 'enriching', 'paused', 'done', 'failed', 'cancelled'] },
+            list: { type: 'string' }, listName: { type: 'string' }, pick: { type: 'string' }, limit: { type: ['integer', 'null'] }, filter: { type: ['object', 'null'] },
+            only: { type: 'array', items: { type: 'string' } }, subdomains: { type: 'boolean' }, companyData: { type: 'boolean' }, akeneoCertificates: { type: 'boolean' },
+            total: { type: 'integer' }, processed: { type: 'integer' }, matches: { type: 'integer' }, errors: { type: 'integer' }, rate: { type: 'number' },
+            createdAt: { type: 'string', format: 'date-time' }, startedAt: { type: ['string', 'null'], format: 'date-time' }, finishedAt: { type: ['string', 'null'], format: 'date-time' },
+            error: { type: ['string', 'null'] }, counts: { type: 'object', additionalProperties: { type: 'integer' } },
           },
         },
         Technology: {

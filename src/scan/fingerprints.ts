@@ -40,6 +40,10 @@ export interface Fingerprint {
   txtAt?: { label: string; re: RegExp };
   /** TXT records of the domain (verification records). */
   txt?: RegExp[];
+  /** One of the domain's nameservers (NS): its DNS is managed there. */
+  ns?: RegExp;
+  /** The reverse DNS name (PTR) of the website's IP address: the server belongs to this host. */
+  ptr?: RegExp;
   /**
    * Context only: so common (Microsoft 365 on a third of all domains) that it doesn't make a
    * domain a result by itself; shown when the domain has another tool or the scan asks for it.
@@ -50,6 +54,7 @@ export interface Fingerprint {
 const SSG_NOTE = 'The content lives in files (often Git), not in an admin: a lead for a Git or file-based translation workflow rather than a plugin.';
 const FRONTEND_NOTE = 'Read from the page the server sends: a front end built only in the browser (an empty <div id="root"> filled by a script) leaves no trace there. Context only.';
 const HOSTING_NOTE = 'From the response headers or where www. (or a probed subdomain) points. Behind a CDN, or with only an A record on the root domain, the host doesn\'t show. Context only.';
+const SWISS_HOST_NOTE = 'Swiss web host. Nameservers there mean the domain\'s DNS is managed there (usually with the web hosting and e-mail, but not always); a reverse DNS name there means the website\'s server is there. Behind a CDN or on another host it doesn\'t show. Context only.';
 const SERVER_NOTE = 'From the Server header: the software that answered. Behind a CDN (Cloudflare, Akamai, …) it names the CDN instead, and many sites hide it. Context only.';
 const ADOBE_NOTE = 'Weak: the record means an enterprise Adobe account with company sign-in (Creative Cloud, which includes InDesign and Illustrator, or Acrobat). Context only.';
 
@@ -379,6 +384,25 @@ export const FINGERPRINTS: Fingerprint[] = [
   { id: 'bolt', category: 'hosting', context: true, cname: /(?:^|\.)bolt\.host$/, note: 'Bolt (bolt.new) hosting: www points to site-dns.bolt.host. ' + HOSTING_NOTE },
   { id: 'lovable', category: 'hosting', context: true, txtAt: { label: '_lovable', re: /^lovable_verify=/ }, html: [/\/lovable-uploads\//],
     note: 'Lovable: the domain verification record _lovable (lovable_verify=…) or files under /lovable-uploads/. Its sites sit behind Cloudflare, so headers don\'t show it. Context only.' },
+  // Swiss web hosts: the customer nameservers from each host's own help pages (cyon, Hostpoint,
+  // Infomaniak, Nine, hosttech, METANET, green.ch) or, without such a page, the host's own domain and
+  // real customer domains (DEVELOPER.md, Facts); the server names from reverse DNS of customer sites.
+  { id: 'hostpoint', category: 'hosting', context: true, ns: /(?:^|\.)hostpoint\.ch$/, ptr: /\.hostpoint\.ch$/, note: SWISS_HOST_NOTE },
+  { id: 'infomaniak', category: 'hosting', context: true, ns: /\.infomaniak\.(?:ch|com)$/, ptr: /\.infomaniak\.(?:ch|com)$/, note: SWISS_HOST_NOTE },
+  { id: 'cyon', category: 'hosting', context: true, ns: /^ns\d\.cyon\.ch$/, ptr: /\.cyon\.(?:net|ch)$/, note: SWISS_HOST_NOTE },
+  { id: 'nine', category: 'hosting', context: true, ns: /\.nine\.ch$/, ptr: /\.nine\.ch$/, note: SWISS_HOST_NOTE },
+  { id: 'metanet', category: 'hosting', context: true, ns: /\.(?:metanet\.ch|ch-meta\.net|ch-inter\.net|sui-inter\.net)$/, ptr: /\.(?:metanet\.ch|sui-inter\.net)$/, note: SWISS_HOST_NOTE },
+  { id: 'hosttech', category: 'hosting', context: true, ns: /\.hosttech\.(?:ch|eu)$/, ptr: /\.hosttech\.(?:ch|eu)$/, note: SWISS_HOST_NOTE },
+  { id: 'green-ch', category: 'hosting', context: true, ns: /^ns\d\.namesrv\.(?:ch|net|io)$/, note: SWISS_HOST_NOTE },
+  { id: 'novatrend', category: 'hosting', context: true, ns: /\.tophost\.ch$/, ptr: /\.(?:tophost|novatrend)\.ch$/, note: SWISS_HOST_NOTE },
+  { id: 'webland', category: 'hosting', context: true, ns: /\.webland\.ch$/, ptr: /\.webland\.ch$/, note: SWISS_HOST_NOTE },
+  { id: 'hostfactory', category: 'hosting', context: true, ns: /\.hostfactory\.ch$/, ptr: /\.hostfactory\.ch$/, note: SWISS_HOST_NOTE },
+  { id: 'kreativmedia', category: 'hosting', context: true, ns: /\.kreativmedia\.ch$/, ptr: /\.kreativmedia\.ch$/, note: SWISS_HOST_NOTE },
+  { id: 'swizzonic', category: 'hosting', context: true, ns: /\.swizzonic\.(?:ch|swiss)$/, note: SWISS_HOST_NOTE },
+  { id: 'netzone', category: 'hosting', context: true, ns: /\.netzone\.ch$/, note: SWISS_HOST_NOTE },
+  { id: 'exoscale', category: 'hosting', context: true, ns: /^ns1\.exoscale\.(?:ch|com|io|net)$/, ptr: /\.exoscale\.net$/, note: 'Swiss cloud (servers, not shared hosting). ' + SWISS_HOST_NOTE },
+  { id: 'cloudscale', category: 'hosting', context: true, ns: /\.cloudscale\.ch$/, ptr: /\.cloudscale\.ch$/, note: 'Swiss cloud (servers, not shared hosting). ' + SWISS_HOST_NOTE },
+  { id: 'iway', category: 'hosting', context: true, ptr: /\.iway\.ch$/, note: SWISS_HOST_NOTE },
   { id: 'cloudflare', category: 'hosting', context: true, headers: { server: /^cloudflare$/i },
     note: 'Cloudflare in front of the site (CDN and protection): the real host is hidden behind it. Context only.' },
 ];
@@ -423,6 +447,9 @@ export const TOOL_NAMES: Record<string, string> = {
   express: 'Node.js (Express)', kestrel: 'Kestrel (ASP.NET Core)',
   vercel: 'Vercel', netlify: 'Netlify', railway: 'Railway', 'fly-io': 'Fly.io', render: 'Render', 'github-pages': 'GitHub Pages',
   'cloudflare-pages': 'Cloudflare Pages', bolt: 'Bolt', lovable: 'Lovable', cloudflare: 'Cloudflare',
+  hostpoint: 'Hostpoint', infomaniak: 'Infomaniak', cyon: 'cyon', nine: 'Nine', metanet: 'METANET', hosttech: 'hosttech',
+  'green-ch': 'green.ch', novatrend: 'Novatrend', webland: 'Webland', hostfactory: 'Hostfactory', kreativmedia: 'Kreativmedia',
+  swizzonic: 'Swizzonic', netzone: 'Netzone', exoscale: 'Exoscale', cloudscale: 'cloudscale.ch', iway: 'iWay',
   squarespace: 'Squarespace', tilda: 'Tilda', jimdo: 'Jimdo', framer: 'Framer', 'wordpress-elementor': 'Elementor (WordPress)',
   woocommerce: 'WooCommerce', shopware: 'Shopware', 'salesforce-commerce-cloud': 'Salesforce Commerce Cloud', 'sap-commerce-cloud': 'SAP Commerce Cloud',
   optimizely: 'Optimizely (Episerver)', coremedia: 'CoreMedia', liferay: 'Liferay', ibexa: 'Ibexa DXP', storyblok: 'Storyblok',
@@ -500,6 +527,8 @@ export function signalsFor(id: string): Signal[] {
   if (fp.spf) out.push({ where: 'SPF record', pattern: readable(fp.spf) });
   for (const re of fp.txt ?? []) out.push({ where: 'DNS verification record (TXT): the company verified its domain with the vendor', pattern: readable(re) + '…' });
   if (fp.txtAt) out.push({ where: `DNS verification record (TXT) at ${fp.txtAt.label}.<domain>`, pattern: readable(fp.txtAt.re) + '…' });
+  if (fp.ns) out.push({ where: 'One of the domain\'s nameservers (NS record)', pattern: readable(fp.ns) });
+  if (fp.ptr) out.push({ where: 'Reverse DNS name of the website\'s IP address (PTR record)', pattern: readable(fp.ptr) });
   if (fp.note) out.push({ where: fp.note });
   if (id === 'akeneo-pim') out.push({ where: 'Akeneo Cloud instance named like the domain in public certificate logs (weak: may be the parent group)', pattern: '<name>-….cloud.akeneo.com' });
   return out;
@@ -651,6 +680,23 @@ export function matchSubdomain(page: Page, host: string, ev: Evidence) {
     const re = fp.sub?.find((r) => r.test(hay));
     if (re) ev.add(fp.id, `subdomain(${host.split('.')[0]})`, `The subdomain ${host} exists and its page ${page.url} shows ${snippet(hay, re)}`);
   }
+}
+
+/** True when any fingerprint reads nameservers or reverse DNS (the scanner skips those lookups otherwise). */
+export const READS_NS = FINGERPRINTS.some((f) => f.ns);
+export const READS_PTR = FINGERPRINTS.some((f) => f.ptr);
+
+/** Checks the domain's nameservers. */
+export function matchNs(servers: string[], domain: string, ev: Evidence) {
+  for (const fp of FINGERPRINTS) {
+    const server = fp.ns && servers.find((n) => fp.ns!.test(n));
+    if (server) ev.add(fp.id, `ns(${server})`, `The DNS of ${domain} is managed there: nameserver ${server}`);
+  }
+}
+
+/** Checks the reverse DNS name of the website's IP address. */
+export function matchPtr(name: string, ip: string, host: string, ev: Evidence) {
+  for (const fp of FINGERPRINTS) if (fp.ptr?.test(name)) ev.add(fp.id, `ptr(${name})`, `${host} runs on ${ip}, a server named ${name} (reverse DNS)`);
 }
 
 /** Checks a CNAME target. */

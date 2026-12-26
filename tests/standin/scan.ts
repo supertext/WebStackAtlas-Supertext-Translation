@@ -11,7 +11,7 @@ import { gzipSync } from 'node:zlib';
 
 export interface ScanStandInOptions {
   /** name → type → records (lower-case names, no trailing dot). Unknown names are NXDOMAIN. */
-  zone?: Record<string, { TXT?: string[]; CNAME?: string; A?: string[] }>;
+  zone?: Record<string, { TXT?: string[]; CNAME?: string; A?: string[]; NS?: string[]; PTR?: string }>;
   /** Tranco CSV lines "rank,domain". */
   tranco?: string[];
   /** Common Crawl domains as [rank, domain]. */
@@ -93,14 +93,16 @@ export async function startScanStandIn(options: ScanStandInOptions = {}): Promis
     }
     if (u.pathname === '/doh') {
       const name = (u.searchParams.get('name') ?? '').toLowerCase().replace(/\.$/, '');
-      const type = u.searchParams.get('type') as 'TXT' | 'CNAME' | 'A';
+      const type = u.searchParams.get('type') as 'TXT' | 'CNAME' | 'A' | 'NS' | 'PTR';
       const entry = zone[name];
       if (!entry) return send(200, { Status: 3 });
-      const code = { A: 1, CNAME: 5, TXT: 16 }[type];
+      const code = { A: 1, NS: 2, CNAME: 5, PTR: 12, TXT: 16 }[type];
       let data: string[] = [];
       if (type === 'TXT') data = (entry.TXT ?? []).map((t) => `"${t}"`);
       if (type === 'CNAME' && entry.CNAME) data = [`${entry.CNAME}.`];
       if (type === 'A') data = entry.A ?? (entry.CNAME ? ['192.0.2.99'] : []);
+      if (type === 'NS') data = (entry.NS ?? []).map((n) => `${n}.`);
+      if (type === 'PTR' && entry.PTR) data = [`${entry.PTR}.`];
       return send(200, { Status: 0, Answer: data.map((d) => ({ name, type: code, data: d })) });
     }
 

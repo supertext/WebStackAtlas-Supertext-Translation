@@ -2,7 +2,7 @@ import { Resolver } from 'node:dns/promises';
 import type { ScanSettings } from '../config.js';
 
 /**
- * The three DNS questions the scanner asks. `txt` reports NXDOMAIN separately (a domain
+ * The DNS questions the scanner asks. `txt` reports NXDOMAIN separately (a domain
  * that doesn't exist is skipped without further lookups).
  */
 export interface Dns {
@@ -11,7 +11,16 @@ export interface Dns {
   cname(name: string): Promise<string | null>;
   /** Does the name have an A record (directly or through a CNAME)? */
   resolves(name: string): Promise<boolean>;
+  /** The domain's nameservers (lower case, no trailing dot); empty when there are none or on errors. */
+  ns(name: string): Promise<string[]>;
+  /** The name's IPv4 addresses (through CNAMEs); empty on errors. */
+  a(name: string): Promise<string[]>;
+  /** The reverse DNS name (PTR) of an IPv4 address, or null. */
+  ptr(ip: string): Promise<string | null>;
 }
+
+/** 192.0.2.1 → 1.2.0.192.in-addr.arpa (IPv4 only). */
+export const reverseName = (ip: string) => (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(ip) ? `${ip.split('.').reverse().join('.')}.in-addr.arpa` : null);
 
 const NOT_THERE = new Set(['ENODATA', 'ENOTFOUND', 'ENONAME']);
 const clean = (name: string) => name.toLowerCase().replace(/\.$/, '');
@@ -52,10 +61,33 @@ export function udpDns(settings: ScanSettings): Dns {
         return false;
       }
     },
+    async ns(name) {
+      try {
+        return (await pick().resolveNs(name)).map(clean);
+      } catch {
+        return [];
+      }
+    },
+    async a(name) {
+      try {
+        return await pick().resolve4(name);
+      } catch {
+        return [];
+      }
+    },
+    async ptr(ip) {
+      if (!reverseName(ip)) return null;
+      try {
+        const names = await pick().reverse(ip);
+        return names[0] ? clean(names[0]) : null;
+      } catch {
+        return null;
+      }
+    },
   };
 }
 
-const TYPE = { A: 1, CNAME: 5, TXT: 16 } as const;
+const TYPE = { A: 1, NS: 2, CNAME: 5, PTR: 12, TXT: 16 } as const;
 
 /** DNS over HTTPS (the JSON API of Cloudflare and Google), for hosts where UDP 53 is blocked. */
 export function dohDns(settings: ScanSettings, fetchFn: typeof fetch): Dns {
@@ -111,6 +143,31 @@ export function dohDns(settings: ScanSettings, fetchFn: typeof fetch): Dns {
         return status === 0 && data.length > 0;
       } catch {
         return false;
+      }
+    },
+    async ns(name) {
+      try {
+        return (await ask(name, 'NS')).data.map(clean);
+      } catch {
+        return [];
+      }
+    },
+    async a(name) {
+      try {
+        const { status, data } = await ask(name, 'A');
+        return status === 0 ? data : [];
+      } catch {
+        return [];
+      }
+    },
+    async ptr(ip) {
+      const rev = reverseName(ip);
+      if (!rev) return null;
+      try {
+        const { data } = await ask(rev, 'PTR');
+        return data[0] ? clean(data[0]) : null;
+      } catch {
+        return null;
       }
     },
   };

@@ -55,11 +55,11 @@ describe('API documentation', () => {
     const html = await res.text();
     expect(html).not.toMatch(/<script/);
     expect(html).not.toMatch(/ style="/);
-    for (const p of ['GET /domains/{domain}', 'POST /scans', 'GET /technologies', 'key_in_url']) expect(html).toContain(p);
+    for (const p of ['GET /domains/{domain}', 'POST /scans', 'GET /technologies', 'POST /runs', 'runs_not_allowed', 'key_in_url']) expect(html).toContain(p);
     const spec = (await (await r.app.request('/api/v1/openapi.json')).json()) as { openapi: string; servers: { url: string }[]; paths: Record<string, unknown> };
     expect(spec.openapi).toBe('3.1.0');
     expect(spec.servers[0].url).toBe('https://www.webstackatlas.example/api/v1');
-    expect(Object.keys(spec.paths)).toEqual(['/domains/{domain}', '/scans', '/technologies']);
+    expect(Object.keys(spec.paths)).toEqual(['/domains/{domain}', '/scans', '/runs', '/runs/{id}', '/runs/{id}/stop', '/technologies']);
   });
 });
 
@@ -193,5 +193,59 @@ describe('API /api/v1', () => {
     expect((await r.call('/technologies', key)).status).toBe(200);
     await r.access.remove('dora@partner.ch');
     expect(await errorCode(await r.call('/technologies', key))).toBe('bad_key');
+  });
+});
+
+describe('API runs', () => {
+  it('lets only a SuperAdmin create a key that may start scans', async () => {
+    const r = await rig();
+    const bob = uiHeaders({ sub: 'bob', name: 'Bob', email: 'bob@supertext.com', superAdmin: false });
+    const refused = await r.ui('/keys', { name: 'Runs', days: 30, canRun: true }, bob);
+    expect(refused.status).toBe(403);
+    expect(await errorCode(refused)).toBe('superadmin_only');
+    const ok = (await (await r.ui('/keys', { name: 'Runs', days: 30, canRun: true })).json()) as { created: { canRun: boolean } };
+    expect(ok.created.canRun).toBe(true);
+    // A plain key may look up and scan single domains, but not start or see runs.
+    const plain = await r.newKey(bob);
+    for (const [path, init] of [['/runs', {}], ['/runs', { method: 'POST', body: '{"list":"all"}' }], ['/runs/x', {}], ['/runs/x/stop', { method: 'POST' }]] as const) {
+      const res = await r.call(path, plain, init);
+      expect(res.status).toBe(403);
+      expect(await errorCode(res)).toBe('runs_not_allowed');
+    }
+  });
+
+  it('starts, shows and stops a run with the staff form’s checks, and logs who did it', async () => {
+    const r = await rig();
+    expect((await r.ui('/lists/tranco/refresh', {})).status).toBe(202);
+    for (let i = 0; i < 500 && !(await r.store.knownDomain('wp.ch')); i++) await new Promise((res) => setTimeout(res, 20));
+    const created = (await (await r.ui('/keys', { name: 'Nightly', days: 30, canRun: true })).json()) as { key: string };
+    const key = created.key;
+    const post = (path: string, body: unknown) => r.call(path, key, { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body) });
+
+    expect(await errorCode(await post('/runs', 'nope'))).toBe('invalid_request');
+    expect(await errorCode(await post('/runs', { list: 'all', colour: 'red' }))).toBe('invalid_request');
+    const badList = await post('/runs', { list: 'nothing-here' });
+    expect(badList.status).toBe(400);
+    expect(await errorCode(badList)).toBe('no_list');
+    expect((await post('/runs', { list: 'all', found: true, nothing: true })).status).toBe(400);
+
+    const started = await post('/runs', { list: 'all', countries: ['ch'], trial: 3, name: 'API test' });
+    expect(started.status).toBe(201);
+    const run = ((await started.json()) as { run: { id: string; name: string; companyData: boolean; akeneoCertificates: boolean; total: number } }).run;
+    expect(run).toMatchObject({ name: 'API test', companyData: false, akeneoCertificates: true });
+    expect(run.total).toBeGreaterThan(0);
+
+    const listed = (await (await r.call('/runs', key)).json()) as { runs: { id: string }[] };
+    expect(listed.runs.map((x) => x.id)).toContain(run.id);
+    const one = await r.call(`/runs/${run.id}`, key);
+    expect(one.status).toBe(200);
+    expect((await r.call('/runs/no-such-run', key)).status).toBe(404);
+
+    const stopped = await post(`/runs/${run.id}/stop`, {});
+    expect([200, 202, 409]).toContain(stopped.status);
+    const log = JSON.stringify((await r.activity.recent()).entries);
+    expect(log).toContain('started through the API');
+    expect(log).toContain('“Nightly”');
+    expect(log).not.toContain(key);
   });
 });

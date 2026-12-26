@@ -231,15 +231,17 @@ export function createApp(options: AppOptions) {
     } catch {
       /* below */
     }
-    throw new ToolError(400, 'bad_request', 'Send JSON: {"name": "CRM sync", "days": 90}.');
+    throw new ToolError(400, 'bad_request', 'Send JSON: {"name": "CRM sync", "days": 90} (SuperAdmins may add "canRun": true).');
   };
   keyRoutes.get('/', (c) => keyList(c));
   keyRoutes.post('/', async (c) => {
     const u = signedIn(c);
     const b = await keyBody(c);
+    const canRun = b.canRun === true;
+    if (canRun && !u.superAdmin) throw new ToolError(403, 'superadmin_only', 'Only SuperAdmins can create keys that start scans.');
     try {
-      const { key, info } = await keys.create({ name: b.name, days: b.days }, { sub: u.sub, name: u.name ?? null, email: u.email ?? null, access: u.access === 'listed' ? 'listed' : 'admin' });
-      ctx.activity.info('service', `${u.name ?? 'Someone'} created the API key “${info.name}” (${info.prefix}…, until ${info.expiresAt.slice(0, 10)}).`);
+      const { key, info } = await keys.create({ name: b.name, days: b.days, canRun }, { sub: u.sub, name: u.name ?? null, email: u.email ?? null, access: u.access === 'listed' ? 'listed' : 'admin' });
+      ctx.activity.info('service', `${u.name ?? 'Someone'} created the API key “${info.name}” (${info.prefix}…, until ${info.expiresAt.slice(0, 10)}${info.canRun ? ', may start scans' : ''}).`);
       return keyList(c, { key, created: info });
     } catch (e) {
       if (e instanceof ApiKeyError) throw new ToolError(400, e.code, e.message);

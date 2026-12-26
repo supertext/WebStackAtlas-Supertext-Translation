@@ -3,7 +3,7 @@ import { COUNTRY_TLDS, splitHost } from './countries.js';
 import { detectLanguages, findIdentity, formatCandidate, formatUid, hostOf, pageTitle, type Company } from './company.js';
 import type { Dns } from './dns.js';
 import { withinTime } from './guard.js';
-import { CATEGORIES, CATEGORY, Evidence, HUBSPOT_PRODUCTS, HubSpot, TXT_AT_LABELS, matchCname, matchPage, matchSubdomain, matchTxt, matchTxtAt, type Category, type Page } from './fingerprints.js';
+import { CATEGORIES, CATEGORY, Evidence, HUBSPOT_PRODUCTS, HubSpot, READS_NS, READS_PTR, TXT_AT_LABELS, matchCname, matchNs, matchPage, matchPtr, matchSubdomain, matchTxt, matchTxtAt, type Category, type Page } from './fingerprints.js';
 import type { SiteFetcher } from './http.js';
 
 /** The CSV columns, in order. */
@@ -147,6 +147,22 @@ export async function scanDomain(domain: string, deps: DetectDeps): Promise<Row 
     if (portal || ev.has('hubspot-cms')) {
       hs.products.add('cms');
       hs.portal(portal);
+    }
+  }
+  // ---- Swiss web hosts: nameservers and the reverse DNS name of the site's server ----
+  // Only for domains that already have a site (saves three lookups on the rest).
+  if (home) {
+    let host = domain;
+    try {
+      host = new URL(home.url).hostname;
+    } catch { /* keep the domain */ }
+    // www. pointing elsewhere (CNAME) is a platform or CDN, read from the CNAME already.
+    const viaCname = host === `www.${domain}` && Boolean(www);
+    const [servers, ips] = await Promise.all([READS_NS ? dns.ns(domain) : [], READS_PTR && !viaCname ? dns.a(host) : []]);
+    matchNs(servers, domain, ev);
+    if (ips[0]) {
+      const name = await dns.ptr(ips[0]);
+      if (name) matchPtr(name, ips[0], host, ev);
     }
   }
   // Newer HubSpot DKIM selectors carry the portal id: hs1-<portal>._domainkey

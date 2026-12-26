@@ -7,7 +7,7 @@ An internal Supertext service that finds websites running a system Supertext int
 - **Use it:** https://www.webstackatlas.com, sign in with your Supertext account. [User guide](docs/USER_GUIDE.md).
 - **Public page:** https://www.webstackatlas.com without signing in shows the systems per country on a map (counts only), checks one website on request and takes requests for access.
 - **Members:** anyone can sign up with an e-mail address and browse the systems found on each site (no company data or downloads).
-- **API:** look up and scan domains from your own scripts with a key from the *API* tab. [API documentation](https://www.webstackatlas.com/api/docs).
+- **API:** look up and scan domains from your own scripts with a key from the *API* tab; SuperAdmins can create keys that start and stop runs. [API documentation](https://www.webstackatlas.com/api/docs).
 - **Run it:** Railway service with its own database on the shared Postgres. [Installation](docs/INSTALLATION.md).
 - **Work on it:** Node 22, TypeScript, Hono, Postgres. [Developer guide](docs/DEVELOPER.md).
 

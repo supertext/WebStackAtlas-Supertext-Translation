@@ -12,6 +12,10 @@ import pg from 'pg';
  *   at every call, like their sessions). Role-based access can't be checked without a sign-in, so
  *   keys expire, and SuperAdmins revoke the keys of people who left.
  *
+ * - A SuperAdmin's key can also be allowed to start and stop runs (`canRun`, chosen when the key is
+ *   created). The role can't be checked again without a sign-in either: such a key keeps that right
+ *   until it expires or is revoked, so give it a short life and revoke it when its owner leaves.
+ *
  * The keys are kept in memory too (one replica), so a call needs no query; "last used" is written at
  * most once a minute per key. Keys, hashes and owners' addresses never go to a log.
  */
@@ -33,6 +37,8 @@ export interface ApiKey {
   createdAt: string;
   expiresAt: string;
   lastUsedAt: string | null;
+  /** May start and stop runs (/api/v1/runs): only a SuperAdmin's key, chosen when it was created. */
+  canRun: boolean;
 }
 
 export const KEY_DAYS = [30, 90, 365] as const;
@@ -67,6 +73,7 @@ interface DbRow {
   created_at: Date;
   expires_at: Date;
   last_used_at: Date | null;
+  can_run: boolean;
 }
 
 export class ApiKeys {
@@ -91,6 +98,7 @@ export class ApiKeys {
       expires_at TIMESTAMPTZ NOT NULL,
       last_used_at TIMESTAMPTZ
     )`);
+    await pool.query('ALTER TABLE api_keys ADD COLUMN IF NOT EXISTS can_run BOOLEAN NOT NULL DEFAULT false');
     const { rows } = await pool.query<DbRow>('SELECT * FROM api_keys');
     this.byHash.clear();
     for (const r of rows) {
@@ -98,6 +106,7 @@ export class ApiKeys {
         id: r.id, name: r.name, prefix: r.prefix, hash: r.hash,
         owner: { sub: r.owner_sub, name: r.owner_name, email: r.owner_email, access: r.owner_access === 'listed' ? 'listed' : 'admin' },
         createdAt: r.created_at.toISOString(), expiresAt: r.expires_at.toISOString(), lastUsedAt: r.last_used_at?.toISOString() ?? null,
+        canRun: r.can_run === true,
       });
     }
     this.pool = pool;
@@ -112,7 +121,7 @@ export class ApiKeys {
   }
 
   /** A new key: the key itself (shown once) and what is kept about it. */
-  async create(input: { name: unknown; days: unknown }, owner: ApiKeyOwner, now = Date.now()): Promise<{ key: string; info: ApiKey }> {
+  async create(input: { name: unknown; days: unknown; canRun?: boolean }, owner: ApiKeyOwner, now = Date.now()): Promise<{ key: string; info: ApiKey }> {
     const name = typeof input.name === 'string' ? input.name.replace(/\s+/g, ' ').trim() : '';
     if (!name || name.length > 80) throw new ApiKeyError('bad_key_name', 'Give the key a name of up to 80 characters, e.g. "CRM sync".');
     const days = input.days === undefined || input.days === null || input.days === '' ? 90 : Number(input.days);
@@ -129,12 +138,13 @@ export class ApiKeys {
       createdAt: new Date(now).toISOString(),
       expiresAt: new Date(now + days * 86_400_000).toISOString(),
       lastUsedAt: null,
+      canRun: input.canRun === true,
     };
     if (this.pool) {
       await this.pool.query(
-        `INSERT INTO api_keys (id, name, prefix, hash, owner_sub, owner_name, owner_email, owner_access, created_at, expires_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-        [stored.id, stored.name, stored.prefix, stored.hash, stored.owner.sub, stored.owner.name, stored.owner.email, stored.owner.access, stored.createdAt, stored.expiresAt],
+        `INSERT INTO api_keys (id, name, prefix, hash, owner_sub, owner_name, owner_email, owner_access, created_at, expires_at, can_run)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+        [stored.id, stored.name, stored.prefix, stored.hash, stored.owner.sub, stored.owner.name, stored.owner.email, stored.owner.access, stored.createdAt, stored.expiresAt, stored.canRun],
       );
     }
     this.byHash.set(stored.hash, stored);

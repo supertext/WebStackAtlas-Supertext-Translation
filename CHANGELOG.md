@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## Unreleased
 
+- **Detects Swiss web hosts** (context only): Hostpoint, Infomaniak, cyon, Nine, METANET, hosttech, green.ch, Novatrend, Webland, Hostfactory, Kreativmedia, Swizzonic, Netzone, Exoscale, cloudscale.ch and iWay, from the domain's nameservers and the reverse DNS name of the site's server. Sites scanned before show them after their next scan.
+- **API runs:** keys a SuperAdmin creates with *Allow starting and stopping scans* can start, follow and stop runs (`GET /api/v1/runs`, `POST /api/v1/runs`, `GET /api/v1/runs/{id}`, `POST /api/v1/runs/{id}/stop`). Other keys get `403 runs_not_allowed`. Through the API, company data from Zefix is off unless asked for.
 - **Detects the hosting** (context only, also in the public check): Vercel, Netlify, Railway, Fly.io, Render, GitHub Pages, Cloudflare Pages, Bolt and Lovable, from the response headers, where `www.` points, or their domain verification records (`_lovable`, `_vercel`); and Cloudflare in front of a site. New CSV column `hosting`.
 - **Anyone can sign up** on the public page or the sign-in screen with an e-mail address: no password, a one-time sign-in link by e-mail (15 minutes). Members see the results and the Domains tab with the systems, their evidence, languages and page titles, and can scan single websites (10 an hour); not company data, agencies, lead scores, uploads, reports or activity, no downloads and no API keys, and at most 2,000 sites a day (`MEMBER_ROWS_PER_DAY`, `MEMBER_SCANS_PER_HOUR`). SuperAdmins see and block members on the Access tab.
 - **Scan a website** at the top of the Scans tab, for everyone signed in.

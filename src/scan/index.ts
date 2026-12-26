@@ -17,7 +17,7 @@ import { onlyList, Runner } from './runner.js';
 import { MAX_UPLOAD_BYTES, refreshBuiltIn, saveUpload } from './sources.js';
 import { MemoryScanStore, PostgresScanStore, type AllFilter, type DomainList, type DomainQuery, type DomainRow, type Job, type LangFilter, type ScanStore } from './store.js';
 import { publicRoutes } from './public.js';
-import { apiRoutes, apiView } from './api.js';
+import { apiRoutes, apiView, type RunControl } from './api.js';
 import type { SessionUser } from '../auth/session.js';
 import type { Row } from './detect.js';
 import { SCAN_TLDS } from './public.js';
@@ -412,8 +412,8 @@ function build(ctx: ToolContext, options: WebStackAtlasOptions): State {
     return c.json({ jobs: await Promise.all(jobs.map(view)) });
   });
 
-  api.post('/jobs', async (c) => {
-    const body = await jsonBody(c.req.raw);
+  /** Starts a run (the staff page's form and POST /api/v1/runs): checks the choice, picks the domains, queues it. */
+  async function createJob(body: Record<string, unknown>) {
     const listId = String(body.list ?? '');
     const list = listId === 'all' ? await allList() : await store.list(listId);
     if (!list || !list.count || list.kind === 'hosts') throw badRequest(`The list "${listId}" doesn't exist or is empty. Refresh or upload it first.`, 'no_list');
@@ -487,8 +487,9 @@ function build(ctx: ToolContext, options: WebStackAtlasOptions): State {
     // One run: the new one replaces the finished runs before it (their results stay with the domains).
     await pruneRuns(job.id);
     runner.kick();
-    return c.json({ job: await view(job) }, 201);
-  });
+    return view(job);
+  }
+  api.post('/jobs', async (c) => c.json({ job: await createJob(await jsonBody(c.req.raw)) }, 201));
 
   api.get('/jobs/:id', async (c) => c.json({ job: await view(await findJob(c.req.param('id'))) }));
 
@@ -512,14 +513,19 @@ function build(ctx: ToolContext, options: WebStackAtlasOptions): State {
     return c.json({ job: await view(job) });
   });
 
-  api.post('/jobs/:id/cancel', async (c) => {
-    const job = await findJob(c.req.param('id'));
-    if (runner.cancel(job.id)) return c.json({ job: await view(job), cancelling: true }, 202);
+  /** Stops a run for good (results found so far stay); `cancelling` while the running one winds down. */
+  async function cancelJob(id: string) {
+    const job = await findJob(id);
+    if (runner.cancel(job.id)) return { job: await view(job), cancelling: true };
     if (!['queued', 'paused'].includes(job.status)) throw new ToolError(409, 'not_running', `The job is ${job.status}.`);
     job.status = 'cancelled';
     job.finishedAt = new Date().toISOString();
     await store.saveJob(job);
-    return c.json({ job: await view(job) });
+    return { job: await view(job), cancelling: false };
+  }
+  api.post('/jobs/:id/cancel', async (c) => {
+    const r = await cancelJob(c.req.param('id'));
+    return r.cancelling ? c.json(r, 202) : c.json({ job: r.job });
   });
 
   api.delete('/jobs/:id', async (c) => {
@@ -677,7 +683,13 @@ function build(ctx: ToolContext, options: WebStackAtlasOptions): State {
   });
 
   const publicApi = publicRoutes({ config: ctx.config, store, runner, plugins, activity: ctx.activity, requests: ctx.requests, mailer: ctx.mailer });
-  const keyApi = apiRoutes({ config: ctx.config, store, runner, plugins, activity: ctx.activity });
+  const runs: RunControl = {
+    list: async () => Promise.all((await store.jobs()).map(view)),
+    get: async (id) => view(await findJob(id)),
+    create: createJob,
+    cancel: cancelJob,
+  };
+  const keyApi = apiRoutes({ config: ctx.config, store, runner, plugins, activity: ctx.activity, runs });
   return { api, publicApi, keyApi, runner, store, ready, plugins, pruneRuns };
 }
 
