@@ -16,7 +16,7 @@ import { csvCell } from '../src/scan/csv.js';
 import { normalizeDomain, scanDomain } from '../src/scan/detect.js';
 import type { Dns } from '../src/scan/dns.js';
 import { Runner } from '../src/scan/runner.js';
-import { CATEGORY, CONTEXT_TOOLS, Evidence, HubSpot, matchCname, matchPage, type Page } from '../src/scan/fingerprints.js';
+import { CATEGORY, CONTEXT_TOOLS, Evidence, HubSpot, TXT_AT_LABELS, matchCname, matchPage, matchTxtAt, type Page } from '../src/scan/fingerprints.js';
 import { guardedLookup, isPrivateAddress, siteFetcher, type SiteFetcher } from '../src/scan/http.js';
 import { createWebStackAtlas } from '../src/scan/index.js';
 import { MemoryScanStore, PostgresScanStore, type DomainQuery, type Job, type ScanStore } from '../src/scan/store.js';
@@ -115,6 +115,32 @@ describe('fingerprints', () => {
     expect(CATEGORY.get('crowdin')).toBe('translation');
   });
 
+  it('recognises hosts from headers, CNAMEs and their verification records, context only', () => {
+    const tools = (html: string, extra: Partial<Page> = {}) => { const ev = new Evidence(); matchPage(page(html, extra), ev); return ev.tools; };
+    const cname = (target: string) => { const ev = new Evidence(); matchCname(target, 'www', ev, 'example.ch'); return ev.tools; };
+    expect(tools('', { headers: { server: 'Vercel', 'x-vercel-id': 'cle1::abc' } })).toEqual(['vercel']);
+    expect(tools('', { headers: { server: 'Netlify', 'x-nf-request-id': '01MAS' } })).toEqual(['netlify']);
+    expect(tools('', { headers: { server: 'railway-hikari', 'x-railway-request-id': 'J8U' } })).toEqual(['railway']);
+    expect(tools('', { headers: { server: 'Fly/4477299af (2026-12-18)', 'fly-request-id': '01M' } })).toEqual(['fly-io']);
+    expect(tools('', { headers: { server: 'cloudflare', 'x-render-origin-server': 'Render', 'rndr-id': '44e4' } })).toEqual(['render', 'cloudflare']);
+    expect(tools('', { headers: { server: 'GitHub.com' } })).toEqual(['github-pages']);
+    expect(tools('<img src="/lovable-uploads/0f1e.png">', { headers: { server: 'cloudflare' } })).toEqual(['lovable', 'cloudflare']);
+    expect(cname('cname.vercel-dns.com')).toEqual(['vercel']);
+    expect(cname('76a8b.vercel-dns-016.com')).toEqual(['vercel']);
+    expect(cname('acme.netlify.app')).toEqual(['netlify']);
+    expect(cname('g05ns7.up.railway.app')).toEqual(['railway']);
+    expect(cname('acme.fly.dev')).toEqual(['fly-io']);
+    expect(cname('acme.onrender.com')).toEqual(['render']);
+    expect(cname('site-dns.bolt.host')).toEqual(['bolt']);
+    expect(cname('acme.pages.dev')).toEqual(['cloudflare-pages']);
+    const ev = new Evidence();
+    matchTxtAt('_lovable', ['lovable_verify=abcdef123456'], 'example.ch', ev);
+    matchTxtAt('_vercel', ['vc-domain-verify=example.ch,abc123def'], 'example.ch', ev);
+    expect(ev.tools).toEqual(['vercel', 'lovable']);
+    expect(TXT_AT_LABELS.sort()).toEqual(['_lovable', '_vercel']);
+    for (const id of ['vercel', 'lovable', 'cloudflare']) { expect(CONTEXT_TOOLS.has(id)).toBe(true); expect(CATEGORY.get(id)).toBe('hosting'); }
+  });
+
   it('recognises front-end frameworks and web servers, context only', () => {
     const tools = (html: string, extra: Partial<Page> = {}) => { const ev = new Evidence(); matchPage(page(html, extra), ev); return ev.tools; };
     expect(tools('<div data-reactroot="">x</div>')).toEqual(['react']);
@@ -139,7 +165,7 @@ describe('fingerprints', () => {
     expect(tools('', { headers: { server: 'openresty/1.27.1.2' } })).toEqual(['openresty']);
     expect(tools('', { headers: { server: 'Kestrel' } })).toEqual(['kestrel']);
     expect(tools('', { headers: { 'x-powered-by': 'Express' } })).toEqual(['express']);
-    expect(tools('', { headers: { server: 'cloudflare' } })).toEqual([]);
+    expect(tools('', { headers: { server: 'cloudflare' } })).toEqual(['cloudflare']); // a CDN, not a web server
     for (const id of ['react', 'vuejs', 'angular', 'nginx', 'apache', 'express']) expect(CONTEXT_TOOLS.has(id)).toBe(true);
     expect(CATEGORY.get('react')).toBe('frontend');
     expect(CATEGORY.get('nginx')).toBe('server');

@@ -3,13 +3,13 @@ import { COUNTRY_TLDS, splitHost } from './countries.js';
 import { detectLanguages, findIdentity, formatCandidate, formatUid, hostOf, pageTitle, type Company } from './company.js';
 import type { Dns } from './dns.js';
 import { withinTime } from './guard.js';
-import { CATEGORIES, CATEGORY, Evidence, HUBSPOT_PRODUCTS, HubSpot, matchCname, matchPage, matchSubdomain, matchTxt, type Category, type Page } from './fingerprints.js';
+import { CATEGORIES, CATEGORY, Evidence, HUBSPOT_PRODUCTS, HubSpot, TXT_AT_LABELS, matchCname, matchPage, matchSubdomain, matchTxt, matchTxtAt, type Category, type Page } from './fingerprints.js';
 import type { SiteFetcher } from './http.js';
 
 /** The CSV columns, in order. */
 export const COLUMNS = [
   'domain', 'rank', 'sources', 'tranco_rank', 'cc_rank', 'cc_hosts', 'tags', 'tools', 'cms', 'translation', 'ecommerce', 'pim', 'email', 'marketing', 'support',
-  'docs', 'design', 'collaboration', 'developer', 'data', 'ai', 'automation', 'workplace', 'ssg', 'frontend', 'server', 'evidence', 'details', 'generator',
+  'docs', 'design', 'collaboration', 'developer', 'data', 'ai', 'automation', 'workplace', 'ssg', 'frontend', 'server', 'hosting', 'evidence', 'details', 'generator',
   'hubspot_portal', 'hubspot_region', 'hubspot_products',
   'lang', 'languages', 'multilingual', 'title', 'final_url', 'offsite',
   'uid', 'match', 'imprint_names', 'company', 'legal_form', 'seat', 'zip', 'reg_status', 'size_hint', 'founded', 'capital', 'auditor', 'branches',
@@ -71,6 +71,11 @@ export async function scanDomain(domain: string, deps: DetectDeps): Promise<Row 
   if (/spf\.mandrillapp\.com/i.test(spf)) ev.add('mailchimp', 'mandrill-spf', "The domain's mail settings (SPF record) allow include:spf.mandrillapp.com (Mailchimp Transactional)");
   hs.spf(spf, ev);
   matchTxt(apex.records, spf, ev);
+  // Hosts' domain verification records at _lovable.<domain>, _vercel.<domain>.
+  await Promise.all(TXT_AT_LABELS.map(async (label) => {
+    const r = await dns.txt(`${label}.${domain}`);
+    if (!r.nx && r.records.length) matchTxtAt(label, r.records, domain, ev);
+  }));
   const [k1, k2, k3, mte1, mte2, www, hs1, hs2] = await Promise.all(
     ['k1._domainkey.', 'k2._domainkey.', 'k3._domainkey.', 'mte1._domainkey.', 'mte2._domainkey.', 'www.', 'hs1._domainkey.', 'hs2._domainkey.'].map(
       (p) => dns.cname(p + domain),

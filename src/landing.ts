@@ -200,7 +200,7 @@ const COMPARE_HTML = String.raw`<!doctype html>
           <td data-tool="W3Techs">“Well over 20 million” sites with meaningful content</td>
           <td data-tool="Similarweb">100 million+ domains in 190+ countries</td></tr>
         <tr><th scope="row">Technologies recognised</th>
-          <td class="us" data-tool="Web Stack Atlas">141, chosen for localization work: CMS, website builders, shops, PIM, translation tools, help desks, site generators, front-end frameworks and web servers</td>
+          <td class="us" data-tool="Web Stack Atlas">151, chosen for localization work: CMS, website builders, shops, PIM, translation tools, help desks, site generators, front-end frameworks, web servers and hosting</td>
           <td data-tool="BuiltWith">About 129,000, by its own count</td>
           <td data-tool="Wappalyzer">No figure published</td>
           <td data-tool="W3Techs">—</td>

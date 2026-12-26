@@ -4,6 +4,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## Unreleased
 
+- **Detects the hosting** (context only, also in the public check): Vercel, Netlify, Railway, Fly.io, Render, GitHub Pages, Cloudflare Pages, Bolt and Lovable, from the response headers, where `www.` points, or their domain verification records (`_lovable`, `_vercel`); and Cloudflare in front of a site. New CSV column `hosting`.
 - **Anyone can sign up** on the public page or the sign-in screen with an e-mail address: no password, a one-time sign-in link by e-mail (15 minutes). Members see the results and the Domains tab with the systems, their evidence, languages and page titles, and can scan single websites (10 an hour); not company data, agencies, lead scores, uploads, reports or activity, no downloads and no API keys, and at most 2,000 sites a day (`MEMBER_ROWS_PER_DAY`, `MEMBER_SCANS_PER_HOUR`). SuperAdmins see and block members on the Access tab.
 - **Scan a website** at the top of the Scans tab, for everyone signed in.
 - **Detects 26 more systems:** website builders Squarespace, Tilda, Jimdo, Framer and Elementor (WordPress); shops WooCommerce, Shopware (5 and 6), Salesforce Commerce Cloud and SAP Commerce Cloud; CMS Optimizely (Episerver), CoreMedia, Liferay, Ibexa DXP, Storyblok, Contentstack, Hygraph, Concrete CMS, Kirby, Statamic and ProcessWire; translation competitors Bablic, MotionPoint Express, langify, Transcy, and the in-context editors of Lokalise, Phrase and Crowdin. Sites show them after their next scan.

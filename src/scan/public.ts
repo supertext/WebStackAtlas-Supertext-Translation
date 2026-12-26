@@ -32,10 +32,10 @@ export const CATEGORY_NAMES: Record<Category, string> = {
   cms: 'CMS', ssg: 'Site generator or framework', translation: 'Translation tool', ecommerce: 'E-commerce', pim: 'PIM', email: 'Email marketing',
   design: 'Design files', docs: 'Documentation and office', support: 'Customer support', collaboration: 'Project management and collaboration',
   developer: 'Developer tools', automation: 'Automation', data: 'Reporting', ai: 'AI assistants', marketing: 'Marketing', workplace: 'Workplace',
-  frontend: 'Front-end framework', server: 'Web server',
+  frontend: 'Front-end framework', server: 'Web server', hosting: 'Hosting',
 };
 /** Context-only categories a visitor sees in the website check. */
-const SHOWN_CONTEXT = new Set<Category>(['frontend', 'server']);
+const SHOWN_CONTEXT = new Set<Category>(['frontend', 'server', 'hosting']);
 /** Where a Supertext plugin makes sense to mention. */
 const PLUGIN_CATEGORIES = new Set<Category>(['cms', 'ecommerce', 'pim', 'email', 'marketing', 'support', 'docs', 'design']);
 

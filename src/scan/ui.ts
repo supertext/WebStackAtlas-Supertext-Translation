@@ -1556,7 +1556,7 @@ const JS = `'use strict';
   /** The categories, named and ordered as on integrations.supertext.com. */
   const CAT_ORDER = [['cms', 'CMS'], ['ssg', 'Site generators and frameworks'], ['translation', 'Translation tools (competitors)'], ['pim', 'PIM'], ['ecommerce', 'E-commerce'], ['email', 'Email marketing'], ['design', 'Design files'],
     ['docs', 'Documentation and office'], ['support', 'Customer support'], ['collaboration', 'Project management and collaboration'],
-    ['developer', 'Developer tools'], ['automation', 'Automation'], ['data', 'Reporting'], ['ai', 'AI assistants'], ['marketing', 'Marketing'], ['workplace', 'Workplace'], ['frontend', 'Front-end frameworks'], ['server', 'Web servers']];
+    ['developer', 'Developer tools'], ['automation', 'Automation'], ['data', 'Reporting'], ['ai', 'AI assistants'], ['marketing', 'Marketing'], ['workplace', 'Workplace'], ['frontend', 'Front-end frameworks'], ['server', 'Web servers'], ['hosting', 'Hosting']];
   /** The category chosen above the integrations ('' = all): narrows the tally, the table and the download. */
   let catFilter = '';
   /** The ticked languages of a language picker (none: every language). */
@@ -1746,7 +1746,7 @@ const JS = `'use strict';
   function buildHow() {
     const box = $('how-tools');
     box.replaceChildren();
-    const cats = { cms: 'CMS', ssg: 'Site generators and frameworks', ecommerce: 'E-commerce', pim: 'PIM', email: 'Email', marketing: 'Marketing', support: 'Help desk and docs', docs: 'Documentation and office', design: 'Design', collaboration: 'Collaboration', developer: 'Developer tools', data: 'Data and BI', ai: 'AI', automation: 'Automation', workplace: 'Workplace (context)', frontend: 'Front-end frameworks (context)', server: 'Web servers (context)' };
+    const cats = { cms: 'CMS', ssg: 'Site generators and frameworks', ecommerce: 'E-commerce', pim: 'PIM', email: 'Email', marketing: 'Marketing', support: 'Help desk and docs', docs: 'Documentation and office', design: 'Design', collaboration: 'Collaboration', developer: 'Developer tools', data: 'Data and BI', ai: 'AI', automation: 'Automation', workplace: 'Workplace (context)', frontend: 'Front-end frameworks (context)', server: 'Web servers (context)', hosting: 'Hosting (context)' };
     for (const [cat, label] of Object.entries(cats)) {
       const tools = toolInfo.filter((t) => t.category === cat);
       if (!tools.length) continue;
@@ -1765,7 +1765,7 @@ const JS = `'use strict';
   function buildToolPicker() {
     const box = $('only-tools');
     box.replaceChildren();
-    const cats = { cms: 'CMS', ssg: 'Site generators and frameworks', ecommerce: 'E-commerce', pim: 'PIM', email: 'Email', marketing: 'Marketing', support: 'Help desk and docs', docs: 'Documentation and office', design: 'Design', collaboration: 'Collaboration', developer: 'Developer tools', data: 'Data and BI', ai: 'AI', automation: 'Automation', workplace: 'Workplace (only when selected)', frontend: 'Front-end frameworks (only when selected)', server: 'Web servers (only when selected)' };
+    const cats = { cms: 'CMS', ssg: 'Site generators and frameworks', ecommerce: 'E-commerce', pim: 'PIM', email: 'Email', marketing: 'Marketing', support: 'Help desk and docs', docs: 'Documentation and office', design: 'Design', collaboration: 'Collaboration', developer: 'Developer tools', data: 'Data and BI', ai: 'AI', automation: 'Automation', workplace: 'Workplace (only when selected)', frontend: 'Front-end frameworks (only when selected)', server: 'Web servers (only when selected)', hosting: 'Hosting (only when selected)' };
     for (const [cat, label] of Object.entries(cats)) {
       box.append(h('span', { class: 'cat' }, label));
       for (const t of toolInfo.filter((x) => x.category === cat)) {

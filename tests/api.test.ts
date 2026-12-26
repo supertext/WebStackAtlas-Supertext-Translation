@@ -148,7 +148,7 @@ describe('API /api/v1', () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as { domain: string; stored: boolean; found: boolean; systems: { id: string; evidence: string[] }[]; title: string };
     expect(body).toMatchObject({ domain: 'plain.ch', stored: false, found: true, title: 'Flow' });
-    expect(body.systems.map((s) => s.id)).toEqual(['webflow']);
+    expect(body.systems.map((s) => s.id)).toEqual(['webflow', 'cloudflare']);
     expect(body.systems[0].evidence.join(' ')).toContain('Webflow');
     expect(await errorCode(await r.call('/domains/plain.ch', key))).toBe('not_scanned');
     expect(await errorCode(await r.call('/scans', key, { method: 'POST', body: '{"domain": 1}' }))).toBe('bad_domain');

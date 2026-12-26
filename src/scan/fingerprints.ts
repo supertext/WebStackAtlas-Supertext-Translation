@@ -6,11 +6,11 @@
 
 export type Category =
   | 'cms' | 'translation' | 'ecommerce' | 'pim' | 'email' | 'marketing' | 'support' | 'docs' | 'design' | 'collaboration'
-  | 'developer' | 'data' | 'ai' | 'automation' | 'workplace' | 'ssg' | 'frontend' | 'server';
+  | 'developer' | 'data' | 'ai' | 'automation' | 'workplace' | 'ssg' | 'frontend' | 'server' | 'hosting';
 
 /** Every category in output order (also the CSV columns between `tools` and `evidence`). */
 export const CATEGORIES: Category[] = [
-  'cms', 'translation', 'ecommerce', 'pim', 'email', 'marketing', 'support', 'docs', 'design', 'collaboration', 'developer', 'data', 'ai', 'automation', 'workplace', 'ssg', 'frontend', 'server',
+  'cms', 'translation', 'ecommerce', 'pim', 'email', 'marketing', 'support', 'docs', 'design', 'collaboration', 'developer', 'data', 'ai', 'automation', 'workplace', 'ssg', 'frontend', 'server', 'hosting',
 ];
 
 export interface Fingerprint {
@@ -36,6 +36,8 @@ export interface Fingerprint {
   note?: string;
   /** The domain's SPF record. */
   spf?: RegExp;
+  /** A TXT record at <label>.<domain> (a host's domain verification, e.g. _lovable). */
+  txtAt?: { label: string; re: RegExp };
   /** TXT records of the domain (verification records). */
   txt?: RegExp[];
   /**
@@ -47,6 +49,7 @@ export interface Fingerprint {
 
 const SSG_NOTE = 'The content lives in files (often Git), not in an admin: a lead for a Git or file-based translation workflow rather than a plugin.';
 const FRONTEND_NOTE = 'Read from the page the server sends: a front end built only in the browser (an empty <div id="root"> filled by a script) leaves no trace there. Context only.';
+const HOSTING_NOTE = 'From the response headers or where www. (or a probed subdomain) points. Behind a CDN, or with only an A record on the root domain, the host doesn\'t show. Context only.';
 const SERVER_NOTE = 'From the Server header: the software that answered. Behind a CDN (Cloudflare, Akamai, …) it names the CDN instead, and many sites hide it. Context only.';
 const ADOBE_NOTE = 'Weak: the record means an enterprise Adobe account with company sign-in (Creative Cloud, which includes InDesign and Illustrator, or Acrobat). Context only.';
 
@@ -360,6 +363,24 @@ export const FINGERPRINTS: Fingerprint[] = [
   { id: 'express', category: 'server', context: true, headers: { 'x-powered-by': /^Express\b/ },
     note: 'Express runs on Node.js. Express sends X-Powered-By: Express unless the app switches it off; plain Node.js servers send nothing that names them. Context only.' },
   { id: 'kestrel', category: 'server', context: true, headers: { server: /^Kestrel\b/ }, note: 'Kestrel is ASP.NET Core\'s own server (.NET). ' + SERVER_NOTE },
+
+  // ---- Hosting (context only). Headers seen on each host's own site (26 Dec 2026); CNAME targets from each host's
+  // custom-domain docs: Vercel cname.vercel-dns(-N).com and the _vercel TXT vc-domain-verify=; Netlify <site>.netlify.app;
+  // Railway <id>.up.railway.app; Fly.io <app>.fly.dev; Render <app>.onrender.com; Bolt site-dns.bolt.host; Cloudflare Pages
+  // <site>.pages.dev; GitHub Pages <user>.github.io; Lovable the _lovable TXT lovable_verify= and /lovable-uploads/ files.
+  { id: 'vercel', category: 'hosting', context: true, headers: { server: /^Vercel$/i, 'x-vercel-id': /./ },
+    cname: /(?:^|\.)vercel-dns(?:-\d{1,4})?\.com$/, txtAt: { label: '_vercel', re: /^vc-domain-verify=/ }, note: HOSTING_NOTE },
+  { id: 'netlify', category: 'hosting', context: true, headers: { server: /^Netlify$/i, 'x-nf-request-id': /./ }, cname: /\.netlify\.(?:app|com)$/, note: HOSTING_NOTE },
+  { id: 'railway', category: 'hosting', context: true, headers: { server: /^railway\b/i, 'x-railway-request-id': /./ }, cname: /\.up\.railway\.app$/, note: HOSTING_NOTE },
+  { id: 'fly-io', category: 'hosting', context: true, headers: { server: /^Fly\//, 'fly-request-id': /./ }, cname: /\.fly\.dev$/, note: HOSTING_NOTE },
+  { id: 'render', category: 'hosting', context: true, headers: { 'x-render-origin-server': /^Render$/i, 'rndr-id': /./ }, cname: /\.onrender\.com$/, note: HOSTING_NOTE },
+  { id: 'github-pages', category: 'hosting', context: true, headers: { server: /^GitHub\.com$/ }, cname: /\.github\.io$/, note: HOSTING_NOTE },
+  { id: 'cloudflare-pages', category: 'hosting', context: true, cname: /\.pages\.dev$/, note: HOSTING_NOTE },
+  { id: 'bolt', category: 'hosting', context: true, cname: /(?:^|\.)bolt\.host$/, note: 'Bolt (bolt.new) hosting: www points to site-dns.bolt.host. ' + HOSTING_NOTE },
+  { id: 'lovable', category: 'hosting', context: true, txtAt: { label: '_lovable', re: /^lovable_verify=/ }, html: [/\/lovable-uploads\//],
+    note: 'Lovable: the domain verification record _lovable (lovable_verify=…) or files under /lovable-uploads/. Its sites sit behind Cloudflare, so headers don\'t show it. Context only.' },
+  { id: 'cloudflare', category: 'hosting', context: true, headers: { server: /^cloudflare$/i },
+    note: 'Cloudflare in front of the site (CDN and protection): the real host is hidden behind it. Context only.' },
 ];
 
 /** Every tool id, in output order (fingerprints, then the DNS-based ones). */
@@ -400,6 +421,8 @@ export const TOOL_NAMES: Record<string, string> = {
   remix: 'Remix / React Router', alpinejs: 'Alpine.js', htmx: 'htmx',
   nginx: 'nginx', apache: 'Apache HTTP Server', iis: 'Microsoft IIS', litespeed: 'LiteSpeed', caddy: 'Caddy', openresty: 'OpenResty',
   express: 'Node.js (Express)', kestrel: 'Kestrel (ASP.NET Core)',
+  vercel: 'Vercel', netlify: 'Netlify', railway: 'Railway', 'fly-io': 'Fly.io', render: 'Render', 'github-pages': 'GitHub Pages',
+  'cloudflare-pages': 'Cloudflare Pages', bolt: 'Bolt', lovable: 'Lovable', cloudflare: 'Cloudflare',
   squarespace: 'Squarespace', tilda: 'Tilda', jimdo: 'Jimdo', framer: 'Framer', 'wordpress-elementor': 'Elementor (WordPress)',
   woocommerce: 'WooCommerce', shopware: 'Shopware', 'salesforce-commerce-cloud': 'Salesforce Commerce Cloud', 'sap-commerce-cloud': 'SAP Commerce Cloud',
   optimizely: 'Optimizely (Episerver)', coremedia: 'CoreMedia', liferay: 'Liferay', ibexa: 'Ibexa DXP', storyblok: 'Storyblok',
@@ -476,6 +499,7 @@ export function signalsFor(id: string): Signal[] {
   for (const re of fp.sub ?? []) out.push({ where: `Page on a subdomain (${SUBDOMAIN_PAGES})`, pattern: readable(re) });
   if (fp.spf) out.push({ where: 'SPF record', pattern: readable(fp.spf) });
   for (const re of fp.txt ?? []) out.push({ where: 'DNS verification record (TXT): the company verified its domain with the vendor', pattern: readable(re) + '…' });
+  if (fp.txtAt) out.push({ where: `DNS verification record (TXT) at ${fp.txtAt.label}.<domain>`, pattern: readable(fp.txtAt.re) + '…' });
   if (fp.note) out.push({ where: fp.note });
   if (id === 'akeneo-pim') out.push({ where: 'Akeneo Cloud instance named like the domain in public certificate logs (weak: may be the parent group)', pattern: '<name>-….cloud.akeneo.com' });
   return out;
@@ -483,6 +507,18 @@ export function signalsFor(id: string): Signal[] {
 
 /** Tools that don't make a domain a result on their own (see Fingerprint.context). */
 export const CONTEXT_TOOLS = new Set(FINGERPRINTS.filter((f) => f.context).map((f) => f.id));
+
+/** The labels of the named TXT records the fingerprints read (_lovable, _vercel). */
+export const TXT_AT_LABELS = [...new Set(FINGERPRINTS.flatMap((f) => (f.txtAt ? [f.txtAt.label] : [])))];
+
+/** Checks the TXT records found at <label>.<domain> against the fingerprints that read that label. */
+export function matchTxtAt(label: string, records: string[], domain: string, ev: Evidence) {
+  for (const fp of FINGERPRINTS) {
+    if (fp.txtAt?.label !== label) continue;
+    const record = records.map((r) => r.trim()).find((r) => fp.txtAt!.re.test(r));
+    if (record) ev.add(fp.id, `txt(${label})`, `DNS verification record ${label}.${domain}: ${record.replace(/=(\S{6})\S{4,}$/, '=$1…')}`);
+  }
+}
 
 /** Checks the SPF record and every TXT record against the DNS fingerprints. */
 export function matchTxt(records: string[], spf: string, ev: Evidence) {
