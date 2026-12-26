@@ -165,6 +165,10 @@ export const FINGERPRINTS: Fingerprint[] = [
     note: 'A web framework: often the front end of a headless CMS (Contentful, Sanity, Strapi, …), which may show up next to it.' },
   { id: 'nuxt', category: 'ssg', headers: { 'x-powered-by': /\bNuxt\b/i }, html: [/["']\/_nuxt\//, /id=["']__nuxt["']/],
     note: 'A web framework: often the front end of a headless CMS (Contentful, Sanity, Strapi, …), which may show up next to it.' },
+  // TanStack Start: TanStack Router's server rendering streams <script data-tsr-stream-part> with
+  // self.$_TSR, and its scroll restoration keeps the key "tsr-scroll-restoration-v1_3" (router-core).
+  { id: 'tanstack-start', category: 'ssg', html: [/<script data-tsr-stream-part/, /self\.\$_TSR=/, /["(]tsr-scroll-restoration-v\d/],
+    note: 'A web framework (TanStack Start, server-rendered TanStack Router), used by app builders such as Lovable: read from the page the server sends. A TanStack Router app built only in the browser leaves no trace there.' },
   // Strapi is headless: the public site is usually Next.js or Nuxt and never says "Strapi". Its traces,
   // from Strapi's source (github.com/strapi/strapi, packages/core/upload and core/core, 12 Nov 2026):
   // - uploaded files are named <name>_<10 hex> (crypto.randomBytes(5)), served under /uploads/, and
@@ -404,6 +408,11 @@ export const FINGERPRINTS: Fingerprint[] = [
   { id: 'exoscale', category: 'hosting', context: true, ns: /^ns1\.exoscale\.(?:ch|com|io|net)$/, ptr: /\.exoscale\.net$/, note: 'Swiss cloud (servers, not shared hosting). ' + SWISS_HOST_NOTE },
   { id: 'cloudscale', category: 'hosting', context: true, ns: /\.cloudscale\.ch$/, ptr: /\.cloudscale\.ch$/, note: 'Swiss cloud (servers, not shared hosting). ' + SWISS_HOST_NOTE },
   { id: 'iway', category: 'hosting', context: true, ptr: /\.iway\.ch$/, note: SWISS_HOST_NOTE },
+  // Cloudflare's bot check (Challenge Page) answered instead of the homepage: set in detect.ts from the
+  // cf-mitigated: challenge header, so the page couldn't be read. Context only.
+  { id: 'cloudflare-bot-check', category: 'hosting', context: true,
+    testInfo: 'The homepage answered with Cloudflare\'s bot check instead of the page (header cf-mitigated: challenge)',
+    note: 'The scanner couldn\'t read the page: systems that only show in it (CMS, languages, title) are missing, and only DNS signals count. A browser usually passes the check.' },
   { id: 'cloudflare', category: 'hosting', context: true, headers: { server: /^cloudflare$/i },
     note: 'Cloudflare in front of the site (CDN and protection): the real host is hidden behind it. Context only.' },
 ];
@@ -441,7 +450,7 @@ export const TOOL_NAMES: Record<string, string> = {
   conveythis: 'ConveyThis', localize: 'Localize', 'transifex-live': 'Transifex Live', smartling: 'Smartling', linguise: 'Linguise',
   multilingualpress: 'MultilingualPress',
   hugo: 'Hugo', jekyll: 'Jekyll', gatsby: 'Gatsby', astro: 'Astro', eleventy: 'Eleventy', docusaurus: 'Docusaurus', hexo: 'Hexo',
-  mkdocs: 'MkDocs', vitepress: 'VitePress', nextjs: 'Next.js', nuxt: 'Nuxt', webflow: 'Webflow',
+  mkdocs: 'MkDocs', vitepress: 'VitePress', nextjs: 'Next.js', nuxt: 'Nuxt', 'tanstack-start': 'TanStack Start', 'cloudflare-bot-check': 'Cloudflare bot check', webflow: 'Webflow',
   react: 'React', vuejs: 'Vue.js', angular: 'Angular', angularjs: 'AngularJS', svelte: 'Svelte', sveltekit: 'SvelteKit',
   remix: 'Remix / React Router', alpinejs: 'Alpine.js', htmx: 'htmx',
   nginx: 'nginx', apache: 'Apache HTTP Server', iis: 'Microsoft IIS', litespeed: 'LiteSpeed', caddy: 'Caddy', openresty: 'OpenResty',

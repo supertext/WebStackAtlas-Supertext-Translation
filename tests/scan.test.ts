@@ -1758,3 +1758,41 @@ describe('Lovable', async () => {
     expect(ev.tools).toContain('lovable');
   });
 });
+
+describe('Cloudflare bot check and TanStack Start', async () => {
+  const { Evidence, matchPage, CONTEXT_TOOLS } = await import('../src/scan/fingerprints.js');
+  it('notes the bot check (cf-mitigated: challenge) and still reads the host from DNS', async () => {
+    const seen: unknown[] = [];
+    const row = await scanDomain('fest.ch', {
+      dns: mapDns({ 'fest.ch': { A: ['185.158.133.1'] }, '185.158.133.1': { PTR: 'lovable-app-cd-1-4.p.l5e.io' } }),
+      fetchSite: (async (u: string, o?: { anyStatus?: boolean }) => {
+        seen.push(u);
+        return o?.anyStatus ? { html: '<html><title>Just a moment...</title></html>', url: u, status: 403, headers: { 'cf-mitigated': 'challenge', server: 'cloudflare' }, cookies: [] } : null;
+      }) as SiteFetcher,
+      akeneoCt: new Map(), subdomains: [], findUid: false,
+    });
+    expect(row?.tools.split(' ')).toEqual(expect.arrayContaining(['cloudflare-bot-check', 'cloudflare', 'lovable']));
+    expect(row?.details).toContain('cf-mitigated: challenge');
+    expect(row?.title).toBe(''); // the challenge page is not the site
+    expect(seen).toHaveLength(1); // the other addresses get the same check
+    expect(CONTEXT_TOOLS.has('cloudflare-bot-check')).toBe(true);
+  });
+
+  it('ignores other error pages', async () => {
+    const row = await scanDomain('err.ch', {
+      dns: mapDns({ 'err.ch': {} }),
+      fetchSite: (async (u: string) => ({ html: '<html></html>', url: u, status: 503, headers: { server: 'cloudflare' }, cookies: [] })) as SiteFetcher,
+      akeneoCt: new Map(), subdomains: [], findUid: false,
+    });
+    expect(row).toBeNull();
+  });
+
+  it('recognises TanStack Start from its server-rendered stream', () => {
+    const ev = new Evidence();
+    matchPage(page('<script data-tsr-stream-part="">(self.$R=self.$R||{})["tsr"]=[];self.$_TSR={h(){}}</script><script>(function(){})("tsr-scroll-restoration-v1_3")</script>'), ev);
+    expect(ev.tools).toContain('tanstack-start');
+    const none = new Evidence();
+    matchPage(page('<p>We use TanStack Query and the word tsr.</p>'), none);
+    expect(none.tools).not.toContain('tanstack-start');
+  });
+});

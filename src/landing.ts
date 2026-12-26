@@ -200,7 +200,7 @@ const COMPARE_HTML = String.raw`<!doctype html>
           <td data-tool="W3Techs">“Well over 20 million” sites with meaningful content</td>
           <td data-tool="Similarweb">100 million+ domains in 190+ countries</td></tr>
         <tr><th scope="row">Technologies recognised</th>
-          <td class="us" data-tool="Web Stack Atlas">167, chosen for localization work: CMS, website builders, shops, PIM, translation tools, help desks, site generators, front-end frameworks, web servers and hosting (with 16 Swiss web hosts)</td>
+          <td class="us" data-tool="Web Stack Atlas">169, chosen for localization work: CMS, website builders, shops, PIM, translation tools, help desks, site generators, front-end frameworks, web servers and hosting (with 16 Swiss web hosts)</td>
           <td data-tool="BuiltWith">About 129,000, by its own count</td>
           <td data-tool="Wappalyzer">No figure published</td>
           <td data-tool="W3Techs">—</td>
@@ -610,11 +610,16 @@ const JS = String.raw`'use strict';
   function showResult(r, example) {
     const when = new Date(r.scannedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
     const rows = [];
-    if (!r.found) {
+    const blocked = r.systems.some((s) => s.id === 'cloudflare-bot-check');
+    if (blocked) {
+      rows.push(h('div', { class: 'blocked' }, h('dt', {}, 'Note'), h('dd', {}, 'Cloudflare’s bot check stopped our scanner on this site, so we couldn’t read the page itself. What’s below comes from DNS only; the CMS and languages may be missing.')));
+    }
+    if (!r.found && !blocked) {
       rows.push(h('div', {}, h('dt', {}, 'Systems'), h('dd', {}, 'We didn’t recognise a system on this site. It may be hand-built, behind a login, or not reachable from our scanner.')));
-    } else {
+    }
+    {
       const groups = new Map();
-      for (const s of r.systems) { if (!groups.has(s.categoryName)) groups.set(s.categoryName, []); groups.get(s.categoryName).push(s); }
+      for (const s of r.systems.filter((x) => x.id !== 'cloudflare-bot-check')) { if (!groups.has(s.categoryName)) groups.set(s.categoryName, []); groups.get(s.categoryName).push(s); }
       for (const [cat, list] of groups) {
         rows.push(h('div', {}, h('dt', {}, cat), h('dd', {}, ...list.map((s, i) => h('span', {}, i ? ', ' : '', s.name,
           badge(s))))));

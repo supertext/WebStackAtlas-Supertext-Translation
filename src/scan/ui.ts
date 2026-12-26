@@ -1220,6 +1220,7 @@ dialog#how::backdrop { background: rgba(20, 20, 19, .5); }
 .sc-sys li { border-bottom: 1px solid var(--line-soft); padding-bottom: 8px; }
 .sc-sys .cat { color: var(--muted); font-size: 13px; }
 .sc-sys .ev { color: var(--muted); font-size: 13px; margin-top: 2px; }
+.sc-blocked { margin: 12px 0 0; padding: 10px 14px; border-radius: 10px; background: var(--chip); }
 .key-form .key-days { flex: 0 0 9.5rem; width: 9.5rem; }
 .key-run { margin-top: 12px; }
 .key-runs { font-weight: 600; }
@@ -2357,7 +2358,9 @@ const JS = `'use strict';
       const r = await (await api('/scan-site', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ domain: $('sc-domain').value }) })).json();
       $('sc-msg').textContent = r.domain + (r.found ? '' : ': none of the systems Web Stack Atlas knows were found') + (r.stored ? ' (saved to the list)' : ' (not on the lists, not saved)') + '.';
       const shownSys = r.systems.filter((x) => !x.contextOnly).concat(r.systems.filter((x) => x.contextOnly));
+      const blocked = r.systems.some((x) => x.id === 'cloudflare-bot-check');
       $('sc-result').replaceChildren(
+        blocked ? h('p', { class: 'sc-blocked' }, 'Cloudflare’s bot check stopped the scanner on this site, so the page itself couldn’t be read: only DNS signals count, and the CMS, languages and title may be missing.') : '',
         r.title ? h('p', { class: 'hint' }, r.title) : '',
         r.languages && r.languages.length ? h('p', {}, 'Languages: ' + r.languages.map(langName).join(', ')) : '',
         h('ul', { class: 'sc-sys' }, shownSys.map((x) => h('li', {},

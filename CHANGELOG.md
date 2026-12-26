@@ -4,6 +4,9 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## Unreleased
 
+- **Cloudflare bot check:** when a site answers with Cloudflare's bot check instead of its homepage, the result says so (*Cloudflare bot check*, context only), and the public check and *Scan a website* explain that the page couldn't be read.
+- **Detects TanStack Start** (server-rendered TanStack Router, used by Lovable and others).
+- **The public check lists hosting, web server and framework** even when no system that makes a site a result was found.
 - **Lovable sites behind Cloudflare's bot check** are recognised: by the reverse DNS name of their address (`lovable-app-….p.l5e.io`), which the scanner now reads even when a site blocks it, and by files under `/__l5e/assets-v1/`.
 - **More domain endings** in the website check, the staff page's *Scan a website* and the API: `.me`, `.ai`, `.xyz`, `.tech`, `.studio`, `.agency`, `.digital`, `.cloud` and other common generic endings (vibehunt.me was refused).
 - **Detects Swiss web hosts** (context only): Hostpoint, Infomaniak, cyon, Nine, METANET, hosttech, green.ch, Novatrend, Webland, Hostfactory, Kreativmedia, Swizzonic, Netzone, Exoscale, cloudscale.ch and iWay, from the domain's nameservers and the reverse DNS name of the site's server. Sites scanned before show them after their next scan.

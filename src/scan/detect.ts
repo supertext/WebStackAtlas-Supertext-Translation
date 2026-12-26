@@ -132,8 +132,18 @@ export async function scanDomain(domain: string, deps: DetectDeps): Promise<Row 
   // ---- Homepage ----
   let home: Page | null = null;
   for (const url of [`https://${domain}/`, `https://www.${domain}/`, `http://www.${domain}/`]) {
-    home = await deps.fetchSite(url);
-    if (home) break;
+    const answer = await deps.fetchSite(url, { anyStatus: true });
+    if (!answer) continue;
+    if (answer.status < 400) {
+      home = answer;
+      break;
+    }
+    // Cloudflare's bot check (its Challenge Page always sends cf-mitigated: challenge): note it and stop, the other addresses get the same.
+    if (answer.headers['cf-mitigated'] === 'challenge') {
+      ev.add('cloudflare-bot-check', 'cf-mitigated', `${url} answered ${answer.status} with Cloudflare's bot check (cf-mitigated: challenge) instead of the page, so the scanner couldn't read it`);
+      if (/^cloudflare$/i.test(answer.headers.server ?? '')) ev.add('cloudflare', 'header(server)', `The response header server is ${answer.headers.server}`);
+      break;
+    }
   }
   let gens: string[] = [];
   if (home) {
