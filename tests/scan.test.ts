@@ -1743,3 +1743,18 @@ describe('Swiss web hosts', async () => {
     expect(signalsFor('hostpoint').map((s) => s.where).join(' ')).toContain('nameservers');
   });
 });
+
+describe('Lovable', async () => {
+  const { Evidence, matchPage } = await import('../src/scan/fingerprints.js');
+  it('reads Lovable from the server name when the page is blocked, and from /__l5e/ files', async () => {
+    const row = await scanDomain('fest.ch', {
+      dns: mapDns({ 'fest.ch': { A: ['185.158.133.1'] }, '185.158.133.1': { PTR: 'lovable-app-cd-1-4.p.l5e.io' } }),
+      fetchSite: (async () => null) as SiteFetcher, akeneoCt: new Map(), subdomains: [], findUid: false,
+    });
+    expect(row?.hosting).toContain('lovable');
+    expect(row?.evidence).toContain('lovable:ptr(lovable-app-cd-1-4.p.l5e.io)');
+    const ev = new Evidence();
+    matchPage(page('<link rel="preload" as="image" href="/__l5e/assets-v1/9b648936/gallery.jpg"/>'), ev);
+    expect(ev.tools).toContain('lovable');
+  });
+});

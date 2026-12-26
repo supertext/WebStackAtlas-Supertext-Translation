@@ -149,16 +149,19 @@ export async function scanDomain(domain: string, deps: DetectDeps): Promise<Row 
       hs.portal(portal);
     }
   }
-  // ---- Swiss web hosts: nameservers and the reverse DNS name of the site's server ----
-  // Only for domains that already have a site (saves three lookups on the rest).
-  if (home) {
+  // ---- Hosts from DNS: nameservers and the reverse DNS name of the site's server ----
+  // With a homepage: both. Without one (blocked by a bot check, as Cloudflare does for Lovable's
+  // sites, or down): only the reverse name of the domain's address, which still names the host.
+  {
     let host = domain;
-    try {
-      host = new URL(home.url).hostname;
-    } catch { /* keep the domain */ }
+    if (home) {
+      try {
+        host = new URL(home.url).hostname;
+      } catch { /* keep the domain */ }
+    }
     // www. pointing elsewhere (CNAME) is a platform or CDN, read from the CNAME already.
     const viaCname = host === `www.${domain}` && Boolean(www);
-    const [servers, ips] = await Promise.all([READS_NS ? dns.ns(domain) : [], READS_PTR && !viaCname ? dns.a(host) : []]);
+    const [servers, ips] = await Promise.all([READS_NS && home ? dns.ns(domain) : [], READS_PTR && !viaCname ? dns.a(host) : []]);
     matchNs(servers, domain, ev);
     if (ips[0]) {
       const name = await dns.ptr(ips[0]);

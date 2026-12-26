@@ -143,7 +143,7 @@ describe('public page', () => {
 
   it('refuses addresses outside the allowed domains', async () => {
     const r = await rig();
-    for (const url of ['', 'localhost', 'http://10.0.0.1/', 'example.xyz', 'a'.repeat(400)]) {
+    for (const url of ['', 'localhost', 'http://10.0.0.1/', 'example.invalidending', 'a'.repeat(400)]) {
       const res = await r.pub('/scan', { url });
       expect(res.status).toBe(400);
       expect(((await res.json()) as { error: { code: string } }).error.code).toBe('bad_domain');

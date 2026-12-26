@@ -26,7 +26,9 @@ export const EXAMPLE_POOL = 500;
 /** A stored result younger than this answers a scan request; older ones are scanned again. */
 export const STORED_DAYS = 90;
 /** Top-level domains a visitor may ask about: the 32 countries and the usual generic ones. */
-export const SCAN_TLDS = [...COUNTRY_TLDS, 'com', 'net', 'org', 'eu', 'io', 'info', 'biz', 'swiss', 'app', 'dev', 'shop', 'online', 'site', 'co'];
+export const SCAN_TLDS = [...COUNTRY_TLDS, 'com', 'net', 'org', 'eu', 'io', 'info', 'biz', 'swiss', 'app', 'dev', 'shop', 'online', 'site', 'co',
+  // Generic endings common for startups, agencies and apps (vibehunt.me was refused before).
+  'me', 'ai', 'xyz', 'tech', 'studio', 'agency', 'digital', 'cloud', 'store', 'design', 'media', 'world', 'website', 'page', 'so', 'gg', 'tv', 'ly', 'to', 'sh', 'one', 'live', 'news', 'blog', 'company', 'solutions', 'group', 'zone'];
 
 export const CATEGORY_NAMES: Record<Category, string> = {
   cms: 'CMS', ssg: 'Site generator or framework', translation: 'Translation tool', ecommerce: 'E-commerce', pim: 'PIM', email: 'Email marketing',

@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## Unreleased
 
+- **Lovable sites behind Cloudflare's bot check** are recognised: by the reverse DNS name of their address (`lovable-app-….p.l5e.io`), which the scanner now reads even when a site blocks it, and by files under `/__l5e/assets-v1/`.
+- **More domain endings** in the website check, the staff page's *Scan a website* and the API: `.me`, `.ai`, `.xyz`, `.tech`, `.studio`, `.agency`, `.digital`, `.cloud` and other common generic endings (vibehunt.me was refused).
 - **Detects Swiss web hosts** (context only): Hostpoint, Infomaniak, cyon, Nine, METANET, hosttech, green.ch, Novatrend, Webland, Hostfactory, Kreativmedia, Swizzonic, Netzone, Exoscale, cloudscale.ch and iWay, from the domain's nameservers and the reverse DNS name of the site's server. Sites scanned before show them after their next scan.
 - **API runs:** keys a SuperAdmin creates with *Allow starting and stopping scans* can start, follow and stop runs (`GET /api/v1/runs`, `POST /api/v1/runs`, `GET /api/v1/runs/{id}`, `POST /api/v1/runs/{id}/stop`). Other keys get `403 runs_not_allowed`. Through the API, company data from Zefix is off unless asked for.
 - **Detects the hosting** (context only, also in the public check): Vercel, Netlify, Railway, Fly.io, Render, GitHub Pages, Cloudflare Pages, Bolt and Lovable, from the response headers, where `www.` points, or their domain verification records (`_lovable`, `_vercel`); and Cloudflare in front of a site. New CSV column `hosting`.

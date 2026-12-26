@@ -249,3 +249,13 @@ describe('API runs', () => {
     expect(log).not.toContain(key);
   });
 });
+
+describe('domain endings', () => {
+  it('accepts common generic endings such as .me and .ai', async () => {
+    const { normalizeDomain } = await import('../src/scan/detect.js');
+    const { SCAN_TLDS } = await import('../src/scan/public.js');
+    expect(normalizeDomain('https://vibehunt.me/', SCAN_TLDS)).toBe('vibehunt.me');
+    expect(normalizeDomain('www.example.ai/de', SCAN_TLDS)).toBe('example.ai');
+    expect(normalizeDomain('example.invalidending', SCAN_TLDS)).toBeNull();
+  });
+});

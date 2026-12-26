@@ -382,8 +382,9 @@ export const FINGERPRINTS: Fingerprint[] = [
   { id: 'github-pages', category: 'hosting', context: true, headers: { server: /^GitHub\.com$/ }, cname: /\.github\.io$/, note: HOSTING_NOTE },
   { id: 'cloudflare-pages', category: 'hosting', context: true, cname: /\.pages\.dev$/, note: HOSTING_NOTE },
   { id: 'bolt', category: 'hosting', context: true, cname: /(?:^|\.)bolt\.host$/, note: 'Bolt (bolt.new) hosting: www points to site-dns.bolt.host. ' + HOSTING_NOTE },
-  { id: 'lovable', category: 'hosting', context: true, txtAt: { label: '_lovable', re: /^lovable_verify=/ }, html: [/\/lovable-uploads\//],
-    note: 'Lovable: the domain verification record _lovable (lovable_verify=…) or files under /lovable-uploads/. Its sites sit behind Cloudflare, so headers don\'t show it. Context only.' },
+  { id: 'lovable', category: 'hosting', context: true, txtAt: { label: '_lovable', re: /^lovable_verify=/ }, html: [/\/lovable-uploads\//, /\/__l5e\/assets-v\d{1,3}\//],
+    ptr: /^lovable-app-[a-z0-9-]{1,40}\.p\.l5e\.io$/,
+    note: 'Lovable: the domain verification record _lovable (lovable_verify=…), files under /lovable-uploads/ or /__l5e/assets-v1/, or the site\'s address named lovable-app-….p.l5e.io (reverse DNS; this works even when Cloudflare in front of Lovable blocks the scanner). Context only.' },
   // Swiss web hosts: the customer nameservers from each host's own help pages (cyon, Hostpoint,
   // Infomaniak, Nine, hosttech, METANET, green.ch) or, without such a page, the host's own domain and
   // real customer domains (DEVELOPER.md, Facts); the server names from reverse DNS of customer sites.
