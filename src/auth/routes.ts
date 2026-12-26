@@ -1,6 +1,9 @@
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import type { AccessList } from '../access.js';
+import type { Activity } from '../activity.js';
+import type { Mailer } from '../mail.js';
+import { LINK_MINUTES, memberEmail, type Members } from '../members.js';
 import type { Config } from '../config.js';
 import { ToolError } from '../errors.js';
 import { OidcClient, OidcError, TRANSACTION_MINUTES, claimNames, displayName, newTransaction, type Transaction } from './oidc.js';
@@ -25,6 +28,9 @@ import {
  *   GET  /auth/callback   public: the Person Service sends people back here
  *   POST /auth/logout     ends the session here and at the Person Service
  *   GET  /auth/signed-out public: where the Person Service sends people after signing out
+ *   POST /auth/email/start   public page: mails a one-time sign-in link (members, see members.ts)
+ *   GET  /auth/email         the link's page: posts the code from after "#" to /auth/email/verify
+ *   POST /auth/email/verify  uses the code and starts a member session
  * The page's data comes from /ui/<tool>/api/*, which needs the session cookie and the
  * X-Web-Stack-Atlas-UI header (see requireUiSession).
  */
@@ -46,6 +52,10 @@ export interface AuthOptions {
   defaultNext: string;
   /** The Access tab's list: lets more people in (without changing the list). */
   access?: AccessList;
+  /** Members (signed up by e-mail); without it, e-mail sign-in is off. */
+  members?: Members;
+  mailer?: Mailer | null;
+  activity?: Activity;
 }
 
 export function authRoutes(options: AuthOptions): { routes: Hono; requireUiSession: MiddlewareHandler } {
@@ -64,6 +74,7 @@ export function authRoutes(options: AuthOptions): { routes: Hono; requireUiSessi
   const user = (c: Context): SessionUser | null => {
     const u = oidc ? readSession(oidc.sessionSecret, getCookie(c, SESSION_COOKIE)) : null;
     if (u?.access === 'listed' && !listed(u.email ?? '')) return null;
+    if (u?.access === 'member' && !options.members?.allows(u.email)) return null;
     return u;
   };
   /** Only our own pages: /ui/<something>, no protocol-relative or encoded tricks. */
@@ -74,12 +85,13 @@ export function authRoutes(options: AuthOptions): { routes: Hono; requireUiSessi
   routes.use('*', async (c, next) => {
     await next();
     c.header('Cache-Control', 'no-store');
-    c.header('Referrer-Policy', 'no-referrer');
+    // The e-mail link's page sets same-origin: with no-referrer, its own POST would carry Origin: null.
+    if (!c.res.headers.get('Referrer-Policy')) c.header('Referrer-Policy', 'no-referrer');
   });
 
   routes.get('/status', (c) => {
     const u = user(c);
-    return c.json({ mode: oidc ? 'oidc' : 'off', user: u ? { name: u.name ?? null, email: u.email ?? null, admin: !!u.superAdmin, superAdmin: !!u.superAdmin } : null, messages: MESSAGES });
+    return c.json({ mode: oidc ? 'oidc' : 'off', user: u ? { name: u.name ?? null, email: u.email ?? null, admin: !!u.superAdmin, superAdmin: !!u.superAdmin, member: u.access === 'member' } : null, emailSignIn: !!(options.members && options.mailer), messages: MESSAGES });
   });
 
   routes.get('/login', async (c) => {
@@ -138,7 +150,7 @@ export function authRoutes(options: AuthOptions): { routes: Hono; requireUiSessi
     deleteCookie(c, SESSION_COOKIE, { path: '/', secure });
     deleteCookie(c, ID_TOKEN_COOKIE, { path: '/auth', secure });
     let target = signedOut;
-    if (signedIn && client) {
+    if (signedIn && signedIn.access !== 'member' && client) {
       try {
         target = (await client.endSessionUrl(signedOut, idToken)) ?? signedOut;
       } catch {
@@ -159,6 +171,107 @@ export function authRoutes(options: AuthOptions): { routes: Hono; requireUiSessi
 <p><a href="${options.defaultNext}" style="color:#1B2026">Sign in again</a></p></body></html>`);
   });
 
+  // ---- E-mail sign-in for members (anyone; members.ts) ----
+  const linkIps = new RateLimiter(5, 3600_000);
+  const linkAddresses = new RateLimiter(3, 3600_000);
+  const verifyIps = new RateLimiter(30, 15 * 60_000);
+  const ipOf = (c: Context) => (c.req.header('x-forwarded-for') ?? '').split(',')[0].trim() || 'direct';
+  /** Only our own pages: their header and our own origin. */
+  const ownPage = (c: Context) => {
+    const fromPage = c.req.header('x-web-stack-atlas-public') === '1' || c.req.header(UI_HEADER) === '1';
+    if (!fromPage || c.req.header('origin') !== new URL(base).origin) throw new ToolError(403, 'forbidden', 'Only the Web Stack Atlas pages can send this.');
+  };
+  const smallJson = async (c: Context): Promise<Record<string, unknown>> => {
+    const text = await c.req.text();
+    try {
+      const v = text.length <= 2000 ? (JSON.parse(text) as unknown) : null;
+      if (v && typeof v === 'object' && !Array.isArray(v)) return v as Record<string, unknown>;
+    } catch {
+      /* below */
+    }
+    throw new ToolError(400, 'bad_request', 'Send JSON.');
+  };
+
+  routes.post('/email/start', async (c) => {
+    ownPage(c);
+    const members = options.members;
+    const mailer = options.mailer;
+    if (!members || !mailer || !oidc) throw new ToolError(503, 'mail_unavailable', 'Signing in by e-mail isn’t available right now.');
+    const b = await smallJson(c);
+    // A field people don't see: bots fill it in. Answer as if it worked.
+    if (typeof b.website === 'string' && b.website.trim()) return c.json({ ok: true });
+    const email = memberEmail(b.email);
+    if (!email) throw new ToolError(400, 'bad_email', 'Enter your e-mail address, e.g. ada@example.com.');
+    if (!linkIps.take(ipOf(c)) || !linkAddresses.take(email)) throw new ToolError(429, 'rate_limited', 'Too many sign-in links asked for. Wait an hour and try again.');
+    // Blocked members get the same answer and no mail (the answer never says whether an address is known).
+    if (members.isBlocked(email)) return c.json({ ok: true });
+    const code = await members.newLink(email);
+    const link = `${base}/auth/email#t=${code}`;
+    const sent = await mailer.send({
+      to: email,
+      subject: 'Sign in to Web Stack Atlas',
+      text: [
+        'Open this link to sign in to Web Stack Atlas. It works once, for the next ' + LINK_MINUTES + ' minutes:',
+        '',
+        link,
+        '',
+        'If you didn’t ask for it, ignore this e-mail: nobody can sign in without the link.',
+        '',
+        'Web Stack Atlas, by Supertext',
+        base,
+      ].join('\n'),
+    });
+    if (!sent.ok) {
+      options.activity?.warn('service', `A sign-in link could not be mailed (SendGrid says ${sent.reason}).`);
+      throw new ToolError(502, 'mail_failed', 'The e-mail could not be sent. Try again in a few minutes.');
+    }
+    return c.json({ ok: true });
+  });
+
+  // The link's page: reads the code after "#" (never sent to the server in the address) and posts it.
+  routes.get('/email', (c) => {
+    c.header('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+    c.header('Referrer-Policy', 'same-origin');
+    return c.html(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Signing in · Web Stack Atlas</title>
+<link rel="stylesheet" href="/landing.css"><link rel="icon" type="image/svg+xml" href="/ui/web-stack-atlas/favicon.svg"></head>
+<body><main class="band signin-link"><h1 class="doc-h">Signing in…</h1><p id="msg" role="status">One moment.</p><p id="again" hidden><a href="/#signup">Ask for a new link</a></p></main>
+<script src="/auth/email.js"></script></body></html>`);
+  });
+  routes.get('/email.js', (c) => {
+    c.header('Content-Type', 'text/javascript; charset=utf-8');
+    c.header('X-Content-Type-Options', 'nosniff');
+    return c.body(`(async () => {
+  const code = new URLSearchParams(location.hash.slice(1)).get('t');
+  // The code leaves the address bar and the history at once.
+  history.replaceState(null, '', location.pathname);
+  const msg = document.getElementById('msg');
+  const fail = (text) => { msg.textContent = text; document.getElementById('again').hidden = false; };
+  if (!code) return fail('This link is incomplete. Ask for a new one.');
+  try {
+    const res = await fetch('/auth/email/verify', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Web-Stack-Atlas-Public': '1' }, body: JSON.stringify({ code }) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return fail((data.error && data.error.message) || 'Signing in didn’t work.');
+    location.replace(data.location);
+  } catch {
+    fail('Web Stack Atlas can’t be reached. Try the link again in a moment.');
+  }
+})();
+`);
+  });
+
+  routes.post('/email/verify', async (c) => {
+    ownPage(c);
+    if (!oidc || !options.members) throw new ToolError(503, 'mail_unavailable', 'Signing in by e-mail isn’t available right now.');
+    if (!verifyIps.take(ipOf(c))) throw new ToolError(429, 'rate_limited', 'Too many attempts. Wait 15 minutes and try again.');
+    const used = await options.members.useLink((await smallJson(c)).code);
+    if (!used) throw new ToolError(400, 'link_invalid', 'This sign-in link has expired or was used already. Ask for a new one.');
+    const session = createSession(oidc.sessionSecret, { sub: `email:${used.email}`, name: used.email, email: used.email, access: 'member' });
+    setCookie(c, SESSION_COOKIE, session.value, cookie('/', session.maxAge));
+    // No address in the log: it's personal.
+    if (used.created) options.activity?.info('service', `Someone signed up by e-mail (${options.members.size.toLocaleString('de-CH')} members).`);
+    return c.json({ location: `${base}${options.defaultNext}` });
+  });
+
   /** For /ui/<tool>/api/*: a valid session, our own page (custom header) and, if sent, our own origin. */
   const requireUiSession: MiddlewareHandler = async (c, next) => {
     if (!oidc) throw new ToolError(404, 'not_found', 'Supertext sign-in isn’t set up.');
@@ -170,8 +283,11 @@ export function authRoutes(options: AuthOptions): { routes: Hono; requireUiSessi
     if (!u) throw new ToolError(401, 'signed_out', 'Sign in with your Supertext account.');
     // Looking is for everyone signed in; changing anything (runs, lists, the Access list) only for SuperAdmins.
     // The one exception: everyone creates and revokes their own API keys (app.ts checks whose key it is).
-    const ownKeys = /\/api\/keys(?:\/revoke)?$/.test(new URL(c.req.url).pathname);
-    if (!['GET', 'HEAD'].includes(c.req.method) && !u.superAdmin && !ownKeys) {
+    const path = new URL(c.req.url).pathname;
+    const ownKeys = u.access !== 'member' && /\/api\/keys(?:\/revoke)?$/.test(path);
+    // Members may scan single sites (scan/index.ts limits them per hour).
+    const memberScan = u.access === 'member' && /\/api\/scan-site$/.test(path);
+    if (!['GET', 'HEAD'].includes(c.req.method) && !u.superAdmin && !ownKeys && !memberScan) {
       throw new ToolError(403, 'superadmin_only', 'Only SuperAdmins can start scans or change lists and access.');
     }
     c.set('uiUser' as never, u as never);

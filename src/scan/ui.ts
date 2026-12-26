@@ -45,10 +45,10 @@ const HTML = `<!doctype html>
     <nav id="tabs" class="tabs" aria-label="Web Stack Atlas" hidden>
       <a class="tab" href="#scans" data-view="scans">Scans</a>
       <a class="tab" href="#domains" data-view="domains">Domains</a>
-      <a class="tab" href="#agencies" data-view="agencies">Agencies</a>
-      <a class="tab" href="#reports" data-view="reports">Reports</a>
-      <a class="tab" href="#activity" data-view="activity">Activity<span id="act-badge" class="badge" hidden></span></a>
-      <a class="tab" href="#api" data-view="api">API</a>
+      <a class="tab staff-only" href="#agencies" data-view="agencies">Agencies</a>
+      <a class="tab staff-only" href="#reports" data-view="reports">Reports</a>
+      <a class="tab staff-only" href="#activity" data-view="activity">Activity<span id="act-badge" class="badge" hidden></span></a>
+      <a class="tab staff-only" href="#api" data-view="api">API</a>
       <a class="tab" href="#access" data-view="access" id="tab-access" hidden>Access</a>
       <button type="button" id="how-open" class="tab tab-btn">How it works</button>
     </nav>
@@ -59,10 +59,10 @@ const HTML = `<!doctype html>
           <nav class="menu-nav" aria-label="Web Stack Atlas (menu)">
             <a href="#scans" data-view="scans">Scans</a>
             <a href="#domains" data-view="domains">Domains</a>
-            <a href="#agencies" data-view="agencies">Agencies</a>
-            <a href="#reports" data-view="reports">Reports</a>
-            <a href="#activity" data-view="activity">Activity<span id="menu-act-badge" class="badge" hidden></span></a>
-            <a href="#api" data-view="api">API</a>
+            <a href="#agencies" data-view="agencies" class="staff-only">Agencies</a>
+            <a href="#reports" data-view="reports" class="staff-only">Reports</a>
+            <a href="#activity" data-view="activity" class="staff-only">Activity<span id="menu-act-badge" class="badge" hidden></span></a>
+            <a href="#api" data-view="api" class="staff-only">API</a>
             <a href="#access" data-view="access" id="menu-access" hidden>Access</a>
             <button type="button" id="menu-how">How it works</button>
           </nav>
@@ -80,14 +80,21 @@ const HTML = `<!doctype html>
 <section id="signin" class="gate" hidden>
   <div class="signin card">
     <h2>Sign in</h2>
-    <p>Sign in with your Supertext account. Only Supertext staff can use Web Stack Atlas.</p>
+    <p>Supertext staff: sign in with your Supertext account.</p>
     <a id="signin-link" class="btn btn-primary" href="/auth/login?next=/ui/web-stack-atlas">Sign in with Supertext</a>
     <p id="signin-error" class="error" role="alert"></p>
+    <form id="signin-email" class="signin-email" hidden>
+      <p>Everyone else: get a sign-in link by e-mail. A new address signs you up.</p>
+      <label class="sr-only" for="signin-email-addr">E-mail address</label>
+      <input id="signin-email-addr" class="field" type="email" autocomplete="email" maxlength="200" placeholder="you@example.com" required>
+      <button type="submit" class="btn">Send sign-in link</button>
+      <p id="signin-email-msg" class="hint" role="status"></p>
+    </form>
   </div>
 </section>
 
 <main id="app" hidden>
-  <nav class="jump" id="jump" aria-label="Sections of this page">
+  <nav class="jump staff-only" id="jump" aria-label="Sections of this page">
     <button type="button" data-jump="results-card">Results</button>
     <button type="button" data-jump="new-card" id="jump-new">New scan</button>
     <button type="button" data-jump="runs-card">Runs</button>
@@ -95,7 +102,7 @@ const HTML = `<!doctype html>
     <button type="button" data-jump="countries-card">Countries</button>
     <button type="button" data-jump="updates-card">List updates</button>
   </nav>
-  <aside class="rail">
+  <aside class="rail staff-only">
     <section class="card pad" aria-labelledby="lists-h" id="lists-card">
       <h2 id="lists-h">Domain lists</h2>
       <p class="sub-h">Every import adds to the list of all known domains; nothing drops out.</p>
@@ -210,6 +217,16 @@ const HTML = `<!doctype html>
   </aside>
 
   <section class="main" aria-label="The scan">
+    <section class="card pad site-check" aria-labelledby="sc-h">
+      <h2 id="sc-h">Scan a website</h2>
+      <form id="sc-form" class="acc-form">
+        <label class="sr-only" for="sc-domain">Website address</label>
+        <input id="sc-domain" class="field" type="text" inputmode="url" autocomplete="off" spellcheck="false" maxlength="300" placeholder="example.ch" required>
+        <button type="submit" class="btn btn-primary">Scan</button>
+      </form>
+      <p id="sc-msg" class="hint" role="status"></p>
+      <div id="sc-result"></div>
+    </section>
     <article id="detail" class="detail" hidden>
       <section class="card pad-l detail-card">
         <div class="detail-head">
@@ -225,7 +242,7 @@ const HTML = `<!doctype html>
           <div class="tally-head">
             <div>
               <h3>Integrations found</h3>
-              <p class="hint">Select one to filter the table and the download. Select a tool in the results to see what found it. <button type="button" id="how-open-2" class="link">How is each one detected?</button></p>
+              <p class="hint">Select one to filter the table. Select a tool in the results to see what found it. <button type="button" id="how-open-2" class="link">How is each one detected?</button></p>
             </div>
             <label class="sort-by"><span>Show</span>
               <select id="d-plugin" class="field">
@@ -268,24 +285,24 @@ const HTML = `<!doctype html>
               </details></div>
             <label class="sort-by"><span>Languages, at least</span>
               <input id="d-langs" class="field num" type="number" min="1" max="20" step="1" inputmode="numeric" placeholder="Any"></label>
-            <label class="sort-by"><span>Lead score, at least</span>
+            <label class="sort-by staff-only"><span>Lead score, at least</span>
               <input id="d-minscore" class="field num" type="number" min="0" max="100" step="5" inputmode="numeric" placeholder="Any"></label>
             <label class="sort-by"><span>Sort by</span>
               <select id="d-sort" class="field">
-                <option value="lead">Lead score (best first)</option>
+                <option value="lead" data-staff="1">Lead score (best first)</option>
                 <option value="rank">Rank (most visited first)</option>
-                <option value="size">Company size (largest first)</option>
-                <option value="capital">Share capital (highest first)</option>
-                <option value="founded">Registered (newest first)</option>
-                <option value="founded:asc">Registered (oldest first)</option>
+                <option value="size" data-staff="1">Company size (largest first)</option>
+                <option value="capital" data-staff="1">Share capital (highest first)</option>
+                <option value="founded" data-staff="1">Registered (newest first)</option>
+                <option value="founded:asc" data-staff="1">Registered (oldest first)</option>
                 <option value="tools">Number of integrations</option>
                 <option value="languages">Most languages</option>
                 <option value="hosts">Most subdomains (largest web presence)</option>
-                <option value="company">Company (A–Z)</option>
+                <option value="company" data-staff="1">Company (A–Z)</option>
                 <option value="domain">Domain (A–Z)</option>
               </select>
             </label>
-            <button type="button" id="d-download" class="btn btn-dark"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M3 13h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg> Download CSV</button>
+            <button type="button" id="d-download" class="btn btn-dark staff-only"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M3 13h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg> Download CSV</button>
           </div>
         </div>
         <div class="table-wrap">
@@ -318,7 +335,7 @@ const HTML = `<!doctype html>
   <section class="card dom-card" aria-labelledby="dom-h">
     <div class="dom-head">
       <div class="results-title"><h2 id="dom-h">Domains</h2><span id="dom-total" class="chip"></span></div>
-      <p class="hint">Every domain from Tranco, Common Crawl and your uploads, with its latest scan result. A new scan replaces the result of each domain it covers.</p>
+      <p class="hint" id="dom-hint">Every domain from Tranco, Common Crawl and your uploads, with its latest scan result. A new scan replaces the result of each domain it covers.</p>
       <div class="dom-filters" role="search">
         <label class="dom-search"><span class="sr-only">Search</span>
           <input id="dom-q" class="field" type="search" placeholder="Search domain, company or tag" autocomplete="off" maxlength="100"></label>
@@ -355,16 +372,16 @@ const HTML = `<!doctype html>
         <label class="sort-by"><span>Sort by</span>
           <select id="dom-sort" class="field">
             <option value="rank">Rank (most visited first)</option>
-            <option value="lead">Lead score (best first)</option>
+            <option value="lead" data-staff="1">Lead score (best first)</option>
             <option value="scanned">Last scanned (newest first)</option>
             <option value="hosts">Most subdomains</option>
             <option value="tools">Number of integrations</option>
             <option value="languages">Most languages</option>
-            <option value="size">Company size (largest first)</option>
-            <option value="company">Company (A–Z)</option>
+            <option value="size" data-staff="1">Company size (largest first)</option>
+            <option value="company" data-staff="1">Company (A–Z)</option>
             <option value="domain">Domain (A–Z)</option>
           </select></label>
-        <button type="button" id="dom-download" class="btn btn-dark"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M3 13h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg> Download CSV</button>
+        <button type="button" id="dom-download" class="btn btn-dark staff-only"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M3 13h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg> Download CSV</button>
       </div>
     </div>
     <div class="table-wrap">
@@ -613,6 +630,13 @@ const HTML = `<!doctype html>
       <p id="req-mail" class="hint"></p>
       <p id="req-error" class="error" role="alert"></p>
       <ul id="req-list" class="lists"></ul>
+    </section>
+    <section class="card pad" aria-labelledby="mem-h">
+      <h2 id="mem-h">Members</h2>
+      <p class="sub-h">People who signed up with their e-mail address. They see the systems found on each site, not company data, agencies, lead scores or uploads, and can't download or use the API. Blocking ends their session at once.</p>
+      <p id="mem-note" class="hint"></p>
+      <p id="mem-error" class="error" role="alert"></p>
+      <ul id="mem-list" class="lists"></ul>
     </section>
     <section class="card pad" aria-labelledby="acc-h">
       <h2 id="acc-h">Access</h2>
@@ -1182,6 +1206,19 @@ dialog#how::backdrop { background: rgba(20, 20, 19, .5); }
 .d-search { flex: 0 1 220px; min-width: 0; }
 .d-search .field { min-height: 38px; }
 .acc-form { display: flex; gap: 10px; margin-top: 18px; }
+.member .staff-only { display: none !important; }
+/* Members: no lead score or company columns, no leads per country, no tags (the server leaves them empty anyway). */
+.member .results.sites col.c-lead, .member .results.sites th:nth-child(3), .member .results.sites td.lead-cell { display: none !important; }
+.member .results.domains col.c-co, .member .results.domains col.c-tags, .member .results.domains th:nth-child(n+6), .member .results.domains td:nth-child(n+6) { display: none !important; }
+.member .results.countries th:nth-child(7), .member .results.countries td:nth-child(7) { display: none !important; }
+.member #app { grid-template-columns: minmax(0, 1fr); }
+.gate form.signin-email { width: auto; margin-top: 12px; padding: 18px 0 0; border-top: 1px solid var(--line-soft); display: grid; gap: 10px; }
+.signin-email p { margin: 0; }
+.site-check { margin-bottom: 20px; }
+.sc-sys { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.sc-sys li { border-bottom: 1px solid var(--line-soft); padding-bottom: 8px; }
+.sc-sys .cat { color: var(--muted); font-size: 13px; }
+.sc-sys .ev { color: var(--muted); font-size: 13px; margin-top: 2px; }
 .key-form .key-days { flex: 0 0 9.5rem; width: 9.5rem; }
 .key-new { margin-top: 16px; padding: 14px 16px; border-radius: 10px; background: var(--chip); }
 .key-new p { margin: 0 0 8px; }
@@ -1406,6 +1443,8 @@ const JS = `'use strict';
   // Signed in with a Supertext account: the page API takes the session cookie (no token mode).
   /** A SuperAdmin (the role): the Access tab, starting scans, changing lists and runs. */
   let isAdmin = false;
+  /** Signed up by e-mail: systems only (the server trims everything else). */
+  let isMember = false;
   let messages = {};
   const $ = (id) => document.getElementById(id);
   let toolInfo = [];
@@ -1677,6 +1716,17 @@ const JS = `'use strict';
     }
     $('signin').hidden = true;
     $('tabs').hidden = false;
+    if (isMember) {
+      document.body.classList.add('member');
+      // Sorts by company data or lead score aren't for members.
+      for (const o of document.querySelectorAll('option[data-staff]')) o.remove();
+      $('d-sort').value = 'rank';
+      sortBy = 'rank';
+      $('dom-q').placeholder = 'Search domain';
+      $('dom-hint').textContent = 'Every domain Web Stack Atlas knows, from Tranco and Common Crawl, with its latest scan result. Scan now scans one again.';
+      const coTh = document.querySelector('.results.sites thead th:nth-child(5)');
+      if (coTh) coTh.textContent = 'Page title';
+    }
     $('tab-access').hidden = !isAdmin;
     $('menu-access').hidden = !isAdmin;
     // Starting scans and changing lists: SuperAdmins only (the server refuses it for everyone else too).
@@ -1789,7 +1839,10 @@ const JS = `'use strict';
   }
 
   // ---- Views: Scans and Activity (#activity in the address) ----
-  const viewName = () => (location.hash === '#activity' ? 'activity' : location.hash === '#domains' ? 'domains' : location.hash === '#agencies' ? 'agencies' : location.hash === '#reports' ? 'reports' : location.hash === '#api' ? 'api' : location.hash === '#access' && isAdmin ? 'access' : 'scans');
+  const viewName = () => {
+    const v = location.hash === '#activity' ? 'activity' : location.hash === '#domains' ? 'domains' : location.hash === '#agencies' ? 'agencies' : location.hash === '#reports' ? 'reports' : location.hash === '#api' ? 'api' : location.hash === '#access' && isAdmin ? 'access' : 'scans';
+    return isMember && !['scans', 'domains'].includes(v) ? 'scans' : v;
+  };
   let actTimer = null;
   function showView() {
     const v = viewName();
@@ -1807,7 +1860,7 @@ const JS = `'use strict';
     clearTimeout(actTimer);
     if (v === 'activity') loadActivity(false);
     if (v === 'domains') { fillDomainFilters(); loadDomains(); loadCountryReport(); }
-    if (v === 'access') { loadAccess(); loadRequests(); }
+    if (v === 'access') { loadAccess(); loadRequests(); loadMembers(); }
     if (v === 'api') loadKeys();
     if (v === 'agencies') loadAgencies();
     if (v === 'reports') loadReport();
@@ -2271,6 +2324,61 @@ const JS = `'use strict';
     $('ag-next').disabled = agOffset + AG_PAGE >= page.total;
   }
 
+  // ---- Members (signed up by e-mail), on the Access tab ----
+  async function loadMembers() {
+    $('mem-error').textContent = '';
+    try { renderMembers(await (await api('/access/members')).json()); }
+    catch (e) { if (e.message !== 'unauthorized') $('mem-error').textContent = e.message; }
+  }
+  function renderMembers(data) {
+    $('mem-note').textContent = (data.emailSignIn ? '' : 'E-mail isn’t set up, so nobody can sign up right now. ') + fmt(data.total) + (data.total === 1 ? ' member' : ' members') + '.';
+    const items = data.members.map((m) => h('li', {},
+      h('div', { class: 'body' }, h('span', { class: 'name' }, m.email + (m.blockedAt ? ' (blocked)' : '')),
+        h('span', { class: 'sub' }, 'Signed up ' + when(m.createdAt) + (m.lastSignInAt ? ' · last signed in ' + when(m.lastSignInAt) : ''))),
+      h('button', { type: 'button', class: 'btn btn-ghost btn-sm' + (m.blockedAt ? '' : ' btn-danger'), 'aria-label': (m.blockedAt ? 'Unblock ' : 'Block ') + m.email, onclick: async () => {
+        if (!m.blockedAt && !confirm('Block ' + m.email + '? They are signed out at once and get no more sign-in links.')) return;
+        try { renderMembers(await (await api('/access/members/' + (m.blockedAt ? 'unblock' : 'block'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ entry: m.email }) })).json()); }
+        catch (e) { if (e.message !== 'unauthorized') $('mem-error').textContent = e.message; }
+      } }, m.blockedAt ? 'Unblock' : 'Block')));
+    $('mem-list').replaceChildren(...(items.length ? items : [h('li', { class: 'hint' }, 'Nobody has signed up yet.')]));
+  }
+
+  // ---- Scan a website (everyone signed in; members a few an hour) ----
+  $('sc-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = $('sc-form').querySelector('button');
+    btn.disabled = true;
+    $('sc-msg').textContent = 'Scanning… this takes a few seconds, sometimes a minute.';
+    $('sc-result').replaceChildren();
+    try {
+      const r = await (await api('/scan-site', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ domain: $('sc-domain').value }) })).json();
+      $('sc-msg').textContent = r.domain + (r.found ? '' : ': none of the systems Web Stack Atlas knows were found') + (r.stored ? ' (saved to the list)' : ' (not on the lists, not saved)') + '.';
+      const shownSys = r.systems.filter((x) => !x.contextOnly).concat(r.systems.filter((x) => x.contextOnly));
+      $('sc-result').replaceChildren(
+        r.title ? h('p', { class: 'hint' }, r.title) : '',
+        r.languages && r.languages.length ? h('p', {}, 'Languages: ' + r.languages.map(langName).join(', ')) : '',
+        h('ul', { class: 'sc-sys' }, shownSys.map((x) => h('li', {},
+          h('div', {}, h('strong', {}, x.name), ' ', h('span', { class: 'cat' }, x.categoryName + (x.contextOnly ? ', context' : '') + (x.plugin === 'live' ? ' · Supertext plugin' : x.plugin === 'planned' ? ' · plugin planned' : ''))),
+          (x.evidence || []).slice(0, 2).map((ev) => h('div', { class: 'ev' }, ev))))));
+    } catch (err) {
+      if (err.message !== 'unauthorized') $('sc-msg').textContent = err.message;
+    }
+    btn.disabled = false;
+  });
+
+  // ---- Sign in by e-mail (the sign-in screen) ----
+  $('signin-email').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = $('signin-email-msg');
+    msg.textContent = 'Sending…';
+    try {
+      const res = await fetch('/auth/email/start', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Web-Stack-Atlas-UI': '1' }, body: JSON.stringify({ email: $('signin-email-addr').value }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error((data.error && data.error.message) || 'That didn’t work. Try again.');
+      msg.textContent = 'Check your inbox: the link works once, for 15 minutes.';
+    } catch (err) { msg.textContent = err.message; }
+  });
+
   // ---- API keys: everyone manages their own; SuperAdmins also see everyone's ----
   async function loadKeys() {
     $('key-error').textContent = '';
@@ -2460,7 +2568,7 @@ const JS = `'use strict';
       btn.disabled = true;
       btn.textContent = 'Scanning…';
       try {
-        await api('/domains/scan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ domain: d.domain }) });
+        await api(isMember ? '/scan-site' : '/domains/scan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ domain: d.domain }) });
         await loadDomains();
       } catch (e) {
         if (e.message === 'unauthorized') return;
@@ -2485,7 +2593,7 @@ const JS = `'use strict';
         h('td', { class: 'dom' }, h('div', { class: 'dom-in' }, siteAvatar(d.domain),
           h('div', {}, h('a', { href: 'https://' + d.domain + '/', target: '_blank', rel: 'noopener noreferrer' }, breakable(d.domain)), ranks ? h('div', { class: 'hint' }, ranks) : null))),
         h('td', { class: 'src' }, h('div', { class: 'chips' }, [...new Set(d.sources.map(sourceName))].map((n) => h('span', { class: 'chip src-chip' }, n)))),
-        h('td', { class: 'scan' }, d.lastScannedAt ? when(d.lastScannedAt) : h('span', { class: 'none' }, 'Not scanned'), isAdmin ? scanOneButton(d) : null),
+        h('td', { class: 'scan' }, d.lastScannedAt ? when(d.lastScannedAt) : h('span', { class: 'none' }, 'Not scanned'), isAdmin || isMember ? scanOneButton(d) : null),
         tools.length
           ? h('td', { class: 'tools-cell' }, h('div', { class: 'chips' }, tools.map((t) => h('button', { type: 'button', class: 'chip', title: 'Show only domains with ' + toolName(t), onclick: () => { $('dom-tool').value = t; domOffset = 0; loadDomains(); } }, toolName(t)))))
           : h('td', { class: 'tools-cell none-found' }, d.lastScannedAt ? 'Nothing found' : '—'),
@@ -2526,6 +2634,7 @@ const JS = `'use strict';
   try { seenError = Number(localStorage.getItem('web-stack-atlas-seen-error')) || 0; } catch {}
   /** The red number on the Activity tab: errors since it was last opened. */
   async function checkErrors() {
+    if (isMember) return;
     try {
       const data = await (await api('/activity?level=error&limit=50')).json();
       const fresh = data.entries.filter((e) => e.id > seenError);
@@ -2879,12 +2988,12 @@ const JS = `'use strict';
     const C = 2 * Math.PI * 23;
     ring.append(circle('#0E4441'), rate > 0 ? circle('#78FFAF', (Math.max(0.02, rate) * C).toFixed(1) + ' ' + C.toFixed(1)) : '');
     const fig = (label, value, extra, cls) => h('div', {}, h('dt', {}, label), h('dd', { class: cls || '' }, value, extra ? h('small', {}, ' ' + extra) : null));
-    $('d-figures').replaceChildren(
+    $('d-figures').replaceChildren(...[
       h('div', { class: 'lead' }, ring, h('div', {}, h('dt', {}, 'Sites found'), h('dd', {}, fmt(summary.found), h('small', {}, summary.scanned ? Math.round(rate * 100) + '% hit rate' : 'none yet')))),
       fig('Scanned', fmt(summary.scanned), knownTotal ? '/ ' + fmt(knownTotal) : ''),
-      fig('With company data', fmt(summary.companies)),
-      job ? fig('Errors, last run', fmt(job.errors), '', job.errors ? 'bad' : 'ok') : fig('Errors, last run', '0', '', 'ok'),
-    );
+      isMember ? null : fig('With company data', fmt(summary.companies)),
+      isMember ? null : job ? fig('Errors, last run', fmt(job.errors), '', job.errors ? 'bad' : 'ok') : fig('Errors, last run', '0', '', 'ok')
+    ].filter(Boolean)    );
 
     const tally = $('d-tally');
     // Categories: All, then each one with integrations found (the one chosen stays even at 0).
@@ -2927,7 +3036,7 @@ const JS = `'use strict';
       leadCell(r),
       toolsCell(r),
       h('td', { class: r.company || r.uid || r.agency || r.title ? 'co' : 'co no-co' },
-        r.company || r.uid ? h('div', { class: 'name' }, r.company || r.uid, r.match === 'name' ? h('span', { class: 'hint' }, ' (name match)') : null) : h('span', { class: 'none', 'aria-label': 'No company' }, '—'),
+        isMember ? null : r.company || r.uid ? h('div', { class: 'name' }, r.company || r.uid, r.match === 'name' ? h('span', { class: 'hint' }, ' (name match)') : null) : h('span', { class: 'none', 'aria-label': 'No company' }, '—'),
         r.company && (r.size_hint || r.founded) ? h('div', { class: 'hint' }, [r.size_hint, r.founded && 'registered ' + (r.founded.startsWith('before') ? r.founded : r.founded.slice(0, 4)), r.capital].filter(Boolean).join(' · ')) : null,
         r.tags ? h('div', { class: 'hint tags' }, r.tags) : null,
         r.agency ? h('div', { class: 'hint agency', title: r.agency_detail || '' }, 'Agency: ',
@@ -3227,8 +3336,10 @@ const JS = `'use strict';
       $('avatar').textContent = initials(status.user.name, status.user.email);
       $('avatar').setAttribute('aria-label', 'Account: ' + (status.user.name || status.user.email || 'signed in'));
       isAdmin = status.user.superAdmin === true;
+      isMember = status.user.member === true;
       open();
     } else {
+      $('signin-email').hidden = !status.emailSignIn;
       showSignIn(failed ? messages[failed] || messages.failed || '' : '');
     }
   })();

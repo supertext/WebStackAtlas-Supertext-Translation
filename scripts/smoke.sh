@@ -93,6 +93,11 @@ api "$base/ui/web-stack-atlas/api/activity?source=web-stack-atlas" | grep -q "Tr
 api "$base/ui/web-stack-atlas/api/activity?source=service" | grep -q "New access request (mailed)" || fail "access request mailed to the SendGrid stand-in"
 [ "$(api "$base/ui/web-stack-atlas/api/activity?level=error" | field "b=>b.entries.length")" = 0 ] || fail "activity: unexpected errors"
 
+# Signing up by e-mail: a link is mailed (to the SendGrid stand-in); the address never reaches the log.
+curl -s "${pub[@]}" --data '{"email":"lena.smoke@example.org"}' "$base/auth/email/start" | grep -q '"ok":true' || fail "e-mail sign-up"
+curl -s "$base/auth/status" | grep -q '"emailSignIn":true' || fail "e-mail sign-in offered"
+[ "$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' --data '{"code":"x"}' "$base/auth/email/verify")" = 403 ] || fail "verify without the page's header"
+
 # The API: a key from the page, used as a bearer token; refused without it and in the address.
 curl -sf "$base/api/docs" | grep -q 'GET /domains/{domain}' || fail "API docs"
 curl -sf "$base/api/v1/openapi.json" | grep -q '"openapi":"3.1.0"' || fail "OpenAPI file"
@@ -110,6 +115,7 @@ grep -qE "code=|state=|v2\.|eyJ" <<<"$logs" && fail "sign-in code, state, cookie
 grep -qF "$mail_key" <<<"$logs" && fail "SendGrid key in log"
 grep -qiE "grace|smoke@example" <<<"$logs" && fail "access request details in log"
 grep -qF "$api_key" <<<"$logs" && fail "API key in log"
+grep -qiE "lena\.smoke|lena%40" <<<"$logs" && fail "member address in log"
 grep -qF "${api_key:4:20}" <<<"$logs" && fail "part of the API key in log"
 
 echo "Smoke test passed."

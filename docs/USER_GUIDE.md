@@ -1,6 +1,6 @@
 # User guide: Web Stack Atlas
 
-Finds websites that run a system Supertext integrates with (CMS, shop, PIM and more), who builds them, and how good a lead each one is, for sales and partner work. Open **https://www.webstackatlas.com** and *Sign in with Supertext* with your Supertext account (staff with the `Administrator` role, as for Plugin Health, or someone on the *Access* list). Everything happens on the page; the CSV downloads and the [API](#api) (with a key you create on the *API* tab) take the results elsewhere. There is no CLI or MCP.
+Finds websites that run a system Supertext integrates with (CMS, shop, PIM and more), who builds them, and how good a lead each one is, for sales and partner work. Open **https://www.webstackatlas.com** and *Sign in with Supertext* with your Supertext account (staff with the `Administrator` role, as for Plugin Health, or someone on the *Access* list). Anyone else can [sign up as a member](#members-sign-up-by-e-mail) with an e-mail address and see the systems found on each site. Everything happens on the page; the CSV downloads and the [API](#api) (with a key you create on the *API* tab) take the results elsewhere. There is no CLI or MCP.
 
 ## The public page
 
@@ -100,6 +100,8 @@ Use the results for research and personalised contact, not for bulk cold email (
 | `superadmin_only` | The page API: starting or managing runs and changing lists needs the `SuperAdmin` role (sign out and in again after getting it). |
 | `bad_entry` | Not an address or a domain starting with `@`. |
 | `signed_out`, `forbidden` | The session has ended (sign in again), or the request didn't come from Web Stack Atlas's own page. |
+| `bad_email`, `link_invalid`, `mail_unavailable`, `mail_failed` | Signing up or in by e-mail: not an address; the link expired or was used (ask for a new one); e-mail isn't set up; SendGrid refused the mail. |
+| `not_for_members`, `daily_limit` | A member asked for something only staff get, or has read the most sites for one day. |
 | `bad_key_name`, `bad_key_days`, `too_many_keys` | The *API* tab: a key needs a name (up to 80 characters) and lasts 30, 90 or 365 days; everyone can have 10 keys. |
 
 The API's own error codes (`no_key`, `bad_key`, `key_in_url`, `bad_domain`, `not_scanned`, `rate_limited`, `busy`) are listed in the [API documentation](https://www.webstackatlas.com/api/docs#lim-h).
@@ -107,6 +109,15 @@ The API's own error codes (`no_key`, `bad_key`, `key_in_url`, `bad_domain`, `not
 ## Activity
 
 What the service did in the background, newest first: downloads (start, every 10 %, done or why they failed), scans (started, done, paused, failed, continued after a restart), pages it skipped because reading them took too long, uploads, changes to the Access list and restarts. It's the *Activity* tab (a red number on it counts errors you haven't seen); it updates every 5 seconds and shows how full the database disk is. When the database itself is down, the service still shows what it kept in memory since it started.
+
+## Members (sign up by e-mail)
+
+Anyone can sign up on the public page (*Sign up*) or on the sign-in screen with an e-mail address. There's no password: each sign-in sends a link that works once, for 15 minutes (it comes from the SendGrid sender set on Railway). Members see:
+
+- the results and the Domains tab: which systems each site runs, the evidence for each, its languages and page title, filtered by system, category, country and language, sorted by rank, number of systems, languages, subdomains or domain;
+- *Scan a website* at the top of the Scans tab and *Scan now* on the Domains tab: 10 websites an hour (`MEMBER_SCANS_PER_HOUR`).
+
+They don't see company data, agencies, lead scores, upload lists or tags, the Reports, Agencies, Activity, API and Access tabs, and can't download CSVs, create API keys or start runs. A member reads at most 2,000 sites a day (`MEMBER_ROWS_PER_DAY`), so the table can't be copied out page by page. SuperAdmins see every member on the *Access* tab and can block one (signed out at once, no more links) or unblock them. Staff who also sign up by e-mail are members in that session: sign in with Supertext for the full view.
 
 ## API
 

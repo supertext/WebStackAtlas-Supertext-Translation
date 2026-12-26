@@ -7,6 +7,7 @@ import type { Config } from './config.js';
 import { ToolError } from './errors.js';
 import { API_DOCS_HTML, openApi } from './apidocs.js';
 import { ApiKeyError, ApiKeys, KEY_DAYS } from './keys.js';
+import { Members } from './members.js';
 import { landingRoutes } from './landing.js';
 import { CSP } from './scan/ui.js';
 import { sendgridMailer, type Mailer } from './mail.js';
@@ -38,6 +39,8 @@ export interface AppOptions {
   mailer?: Mailer | null;
   /** API keys (default: in memory). */
   keys?: ApiKeys;
+  /** Members signed up by e-mail (default: in memory). */
+  members?: Members;
   /** Request log lines (method, path without query, status, ms). Off in tests. */
   log?: (line: string) => void;
 }
@@ -60,6 +63,7 @@ export function createApp(options: AppOptions) {
   };
   const access = options.access ?? new AccessList();
   const keys = options.keys ?? new ApiKeys();
+  const members = options.members ?? new Members();
   const app = new Hono();
 
   // Only method, path and status: never the query, headers (cookies) or bodies.
@@ -184,6 +188,21 @@ export function createApp(options: AppOptions) {
     ctx.activity.info('service', `${who.name} rejected an access request.`);
     return c.json({ requests: ctx.requests.list(), mail: !!ctx.mailer });
   });
+  // Members (signed up by e-mail): SuperAdmins see them and block or unblock them. Addresses never go to a log.
+  const memberList = (c: Context) => c.json({ members: members.list().slice(0, 1000), total: members.size, emailSignIn: !!ctx.mailer });
+  accessRoutes.get('/members', (c) => {
+    adminOnly(c);
+    return memberList(c);
+  });
+  for (const [path, blocked] of [['/members/block', true], ['/members/unblock', false]] as const) {
+    accessRoutes.post(path, async (c) => {
+      const who = adminOnly(c);
+      const email = await accessBody(c);
+      if (!(await members.setBlocked(email, blocked))) throw new ToolError(404, 'not_found', 'No member with that address.');
+      ctx.activity.info('service', `${who.name} ${blocked ? 'blocked' : 'unblocked'} a member.`);
+      return memberList(c);
+    });
+  }
   accessRoutes.post('/remove', async (c) => {
     const who = adminOnly(c);
     const entry = await accessBody(c);
@@ -196,6 +215,10 @@ export function createApp(options: AppOptions) {
   // A new key is in the answer once; the activity log names the key and its owner, never the key itself.
   const keyRoutes = new Hono();
   const signedIn = (c: Context) => c.get('uiUser' as never) as SessionUser;
+  keyRoutes.use('*', async (c, next) => {
+    if (signedIn(c).access === 'member') throw new ToolError(403, 'not_for_members', 'API keys are for Supertext staff.');
+    await next();
+  });
   const keyList = (c: Context, extra: Record<string, unknown> = {}) => {
     const u = signedIn(c);
     return c.json({ keys: keys.list(u.sub), ...(u.superAdmin ? { all: keys.list() } : {}), days: KEY_DAYS, ...extra });
@@ -265,10 +288,21 @@ export function createApp(options: AppOptions) {
   app.route('/api/v1', scan.keyApi(ctx));
 
   // Supertext sign-in (OIDC, Person Service).
-  const auth = authRoutes({ config, fetch: ctx.fetch, defaultNext: PAGE, access });
+  const auth = authRoutes({ config, fetch: ctx.fetch, defaultNext: PAGE, access, members, mailer: ctx.mailer, activity: ctx.activity });
   app.route('/auth', auth.routes);
 
   app.use(`${PAGE}/api/*`, auth.requireUiSession);
+  // Members (signed up by e-mail) reach only what the results and Domains views need; scan/index.ts trims
+  // the answers (no company data, agencies, lead scores, uploads) and counts their rows per day.
+  app.use(`${PAGE}/api/*`, async (c, next) => {
+    const u = c.get('uiUser' as never) as SessionUser | undefined;
+    if (u?.access === 'member') {
+      const path = new URL(c.req.url).pathname.slice(`${PAGE}/api`.length);
+      const ok = c.req.method === 'POST' ? path === '/scan-site' : MEMBER_GET.some((re) => re.test(path));
+      if (!ok) throw new ToolError(403, 'not_for_members', 'This part of Web Stack Atlas is for Supertext staff.');
+    }
+    await next();
+  });
   app.get(`${PAGE}/api/activity`, activity);
   app.route(`${PAGE}/api/access`, accessRoutes);
   app.route(`${PAGE}/api/keys`, keyRoutes);
@@ -288,3 +322,9 @@ export function createApp(options: AppOptions) {
   });
   return app;
 }
+
+/** What members may read (paths under /ui/web-stack-atlas/api). */
+const MEMBER_GET: RegExp[] = [
+  /^\/tools$/, /^\/summary$/, /^\/lists$/, /^\/jobs$/, /^\/jobs\/[A-Za-z0-9_-]{1,80}$/, /^\/jobs\/[A-Za-z0-9_-]{1,80}\/results$/, /^\/results$/,
+  /^\/languages$/, /^\/countries$/, /^\/countries\/report$/, /^\/domains$/, /^\/domains\/[a-z0-9.-]{1,253}$/, /^\/favicon$/,
+];

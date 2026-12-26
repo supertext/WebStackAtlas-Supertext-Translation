@@ -17,7 +17,10 @@ import { onlyList, Runner } from './runner.js';
 import { MAX_UPLOAD_BYTES, refreshBuiltIn, saveUpload } from './sources.js';
 import { MemoryScanStore, PostgresScanStore, type AllFilter, type DomainList, type DomainQuery, type DomainRow, type Job, type LangFilter, type ScanStore } from './store.js';
 import { publicRoutes } from './public.js';
-import { apiRoutes } from './api.js';
+import { apiRoutes, apiView } from './api.js';
+import type { SessionUser } from '../auth/session.js';
+import type { Row } from './detect.js';
+import { SCAN_TLDS } from './public.js';
 import { uiRoutes } from './ui.js';
 
 /**
@@ -155,6 +158,34 @@ function build(ctx: ToolContext, options: WebStackAtlasOptions): State {
     await next();
   });
 
+  // ---- Members (signed up by e-mail, see members.ts): systems only, no company data, agencies, lead
+  // scores, upload tags or lists, a daily budget of rows and single-site scans per hour. app.ts lets
+  // them reach only the routes the page needs; here their parameters and answers are trimmed. ----
+  const memberOf = (c: Context) => {
+    const u = c.get('uiUser' as never) as SessionUser | undefined;
+    return u?.access === 'member' ? (u.email ?? u.sub) : null;
+  };
+  const memberRows = new DailyBudget(ctx.config.members.rowsPerDay);
+  const memberScans = new HourlyCount(ctx.config.members.scansPerHour);
+  /** The query as members may use it: no lead-score or agency filter, no upload source, sorts that say nothing about companies. */
+  const queryOf = (c: Context, sorts: ReadonlySet<string>) => (k: string): string | undefined => {
+    const v = c.req.query(k);
+    if (!memberOf(c)) return v;
+    if (k === 'min_score' || k === 'agency') return undefined;
+    if (k === 'source') return v === 'tranco' || v === 'commoncrawl' ? v : undefined;
+    if (k === 'sort') return v && sorts.has(v.split(':')[0]) ? v : undefined;
+    return v;
+  };
+  /** Refuses when a member's rows for today are used up; counts the rows answered. */
+  const spendRows = (c: Context, rows: number) => {
+    const m = memberOf(c);
+    if (m) memberRows.add(m, rows);
+  };
+  const checkRows = (c: Context) => {
+    const m = memberOf(c);
+    if (m && !memberRows.left(m)) throw new ToolError(429, 'daily_limit', `You've seen ${ctx.config.members.rowsPerDay.toLocaleString('en-US')} sites today, the most for one day. Come back tomorrow.`);
+  };
+
   /** A job with live counters if it's the one running, plus per-tool counts. */
   const view = async (job: Job) => {
     const live = runner.current?.id === job.id ? runner.current : job;
@@ -200,7 +231,9 @@ function build(ctx: ToolContext, options: WebStackAtlasOptions): State {
 
   api.get('/lists', async (c) => {
     const [lists, known] = await Promise.all([store.lists(), store.registryStats()]);
-    return c.json({ lists: [await allList(), ...lists], known });
+    // Members don't see uploads (their names and tags are Supertext's own).
+    const shown = memberOf(c) ? lists.filter((l) => l.kind !== 'upload') : lists;
+    return c.json({ lists: [await allList(), ...shown], known });
   });
 
   /**
@@ -282,8 +315,11 @@ function build(ctx: ToolContext, options: WebStackAtlasOptions): State {
   api.get('/domains', async (c) => {
     const limit = Math.min(500, Math.max(1, Number(c.req.query('limit') ?? 100) || 100));
     const offset = Math.max(0, Number(c.req.query('offset') ?? 0) || 0);
-    const page = await store.domains(domainQuery((k) => c.req.query(k), offset, limit));
-    return c.json({ total: page.total, offset, rows: page.rows.map(domainView), statusCounts: page.statusCounts });
+    checkRows(c);
+    const member = !!memberOf(c);
+    const page = await store.domains({ ...domainQuery(queryOf(c, MEMBER_DOMAIN_SORTS), offset, limit), ...(member ? { domainOnly: true } : {}) });
+    spendRows(c, page.rows.length);
+    return c.json({ total: page.total, offset, rows: page.rows.map((d) => (member ? memberDomainView(domainView(d)) : domainView(d))), statusCounts: page.statusCounts });
   });
 
   /** How many sites per language (two-letter codes): one scan's (?job=) or every domain's latest result. */
@@ -323,6 +359,9 @@ function build(ctx: ToolContext, options: WebStackAtlasOptions): State {
     const known = domain ? await store.knownDomain(domain) : undefined;
     if (!domain || !known) throw new ToolError(404, 'not_found', 'This domain is not in the list of known domains.');
     const latest = await store.latestResult(domain);
+    if (memberOf(c)) {
+      return c.json({ domain: { ...known, tags: {}, sources: publicSources(known.sources) }, subdomains: await store.hostsOf(domain), result: latest ? memberRow(latest.row) : null });
+    }
     return c.json({ domain: known, subdomains: await store.hostsOf(domain), result: latest ? { ...latest.row, scan: latest.jobId } : null });
   });
 
@@ -496,16 +535,20 @@ function build(ctx: ToolContext, options: WebStackAtlasOptions): State {
    * domain's latest result, whichever run wrote it). Same filters and sorts for both.
    */
   const resultsPage = async (c: Context, job: Job | null) => {
-    const tool = toolParam(c.req.query('tool'));
-    const limit = Math.min(500, Math.max(1, Number(c.req.query('limit') ?? 100) || 100));
-    const offset = Math.max(0, Number(c.req.query('offset') ?? 0) || 0);
-    const sort = parseSort(c.req.query('sort'), c.req.query('dir'));
-    const narrowed = toolFilter((k) => c.req.query(k));
+    checkRows(c);
+    const q = queryOf(c, MEMBER_SORTS);
+    const tool = toolParam(q('tool'));
+    const limit = Math.min(500, Math.max(1, Number(q('limit') ?? 100) || 100));
+    const offset = Math.max(0, Number(q('offset') ?? 0) || 0);
+    const sort = parseSort(q('sort'), q('dir'));
+    const narrowed = toolFilter(q);
     const anyOf = job ? scoped(job, narrowed) : narrowed;
-    const langs = resultFilter((k) => c.req.query(k));
+    const langs = resultFilter(q);
     const id = job?.id ?? null;
     const [total, results] = await Promise.all([store.resultCount(id, tool, anyOf, langs), store.results(id, { tool, anyOf, offset, limit, sort, ...langs })]);
-    return c.json({ total, offset, rows: results.map((r) => r.row) });
+    spendRows(c, results.length);
+    const member = !!memberOf(c);
+    return c.json({ total, offset, rows: results.map((r) => (member ? memberRow(r.row) : r.row)) });
   };
   const resultsCsv = (c: Context, job: Job | null) => {
     const tool = toolParam(c.req.query('tool'));
@@ -581,7 +624,9 @@ function build(ctx: ToolContext, options: WebStackAtlasOptions): State {
   api.get('/countries/report', async (c) => {
     const rows = await store.countryReport();
     const total = rows.reduce((t, r) => ({ known: t.known + r.known, scanned: t.scanned + r.scanned, found: t.found + r.found, multilingual: t.multilingual + r.multilingual, leads60: t.leads60 + r.leads60 }), { known: 0, scanned: 0, found: 0, multilingual: 0, leads60: 0 });
-    return c.json({ total, countries: rows.map((r) => ({ ...r, name: COUNTRY_NAME.get(r.tld) ?? r.tld })) });
+    // Leads are Supertext's own prioritisation: not for members.
+    const hide = memberOf(c) ? { leads60: null } : {};
+    return c.json({ total: { ...total, ...hide }, countries: rows.map((r) => ({ ...r, name: COUNTRY_NAME.get(r.tld) ?? r.tld, ...hide })) });
   });
   api.put('/countries', async (c) => {
     const body = await jsonBody(c.req.raw);
@@ -598,6 +643,33 @@ function build(ctx: ToolContext, options: WebStackAtlasOptions): State {
     return c.json(await countriesView());
   });
   api.get('/results.csv', (c) => resultsCsv(c, null));
+  /**
+   * One website scanned now, for everyone signed in (members within MEMBER_SCANS_PER_HOUR): a known domain
+   * is stored like Scan now, any other only answered. Members get the systems, languages and title.
+   */
+  api.post('/scan-site', async (c) => {
+    const body = await jsonBody(c.req.raw);
+    const domain = normalizeDomain(String(body.domain ?? '').slice(0, 300), SCAN_TLDS);
+    if (!domain) throw new ToolError(400, 'bad_domain', 'Enter a website address such as example.ch (the 32 country domains Web Stack Atlas covers, .com, .eu, .org and a few more).');
+    const member = memberOf(c);
+    if (member && !memberScans.take(member)) throw new ToolError(429, 'rate_limited', `You can scan ${ctx.config.members.scansPerHour} websites an hour. Try again later.`);
+    const known = await store.knownDomain(domain);
+    let view;
+    if (known) {
+      const result = await runner.scanOne(domain);
+      if (!result) throw new ToolError(429, 'busy', 'Three websites are being scanned already; try again in a moment.');
+      const after = await store.knownDomain(domain);
+      view = { ...apiView(domain, (await store.latestResult(domain))?.row ?? null, result.tools, after?.lastScannedAt ?? new Date().toISOString(), plugins), stored: true };
+    } else {
+      const row = await runner.scanOnly(domain);
+      if (row === 'busy') throw new ToolError(429, 'busy', 'Three websites are being scanned already; try again in a moment.');
+      view = { ...apiView(domain, row, [], new Date().toISOString(), plugins), stored: false };
+    }
+    if (!member) return c.json(view);
+    const { company: _c, agency: _a, lead: _l, ...rest } = view;
+    return c.json(rest);
+  });
+
   /** Sites found, with company data, domains scanned and the integrations found (the list's size: GET /lists). */
   api.get('/summary', async (c) => {
     const [summary, counts] = await Promise.all([store.summary(), store.toolCounts(null)]);
@@ -700,5 +772,68 @@ async function jsonBody(request: Request): Promise<Record<string, unknown>> {
     return value as Record<string, unknown>;
   } catch {
     throw badRequest('The body is not a JSON object.');
+  }
+}
+
+/** Sorts members may use (none that orders by company data or lead score). */
+const MEMBER_SORTS: ReadonlySet<string> = new Set(['rank', 'tools', 'languages', 'hosts', 'domain']);
+const MEMBER_DOMAIN_SORTS: ReadonlySet<string> = new Set(['rank', 'domain', 'hosts', 'scanned', 'tools', 'languages']);
+/** What members see of a result row: everything about the site, nothing about the company, agency, lead score or uploads. */
+const MEMBER_HIDDEN_COLUMNS = new Set<string>([
+  'tags', 'uid', 'match', 'imprint_names', 'company', 'legal_form', 'seat', 'zip', 'reg_status', 'size_hint', 'founded', 'capital', 'auditor',
+  'branches', 'taken_over', 'purpose', 'register_url', 'lead_score', 'lead_reasons', 'agency', 'agency_url', 'agency_detail',
+]);
+const publicSources = (sources: string[] | string | undefined) => {
+  if (Array.isArray(sources)) return sources.filter((x) => !x.startsWith('upload'));
+  return (sources ?? '').split(/[ ,;]+/).filter((x) => x && !x.startsWith('upload')).join(' ');
+};
+export function memberRow(row: Row): Row {
+  const out = { ...row } as Record<string, string>;
+  for (const k of MEMBER_HIDDEN_COLUMNS) if (k in out) out[k] = '';
+  if (out.sources) out.sources = publicSources(out.sources) as string;
+  return out as Row;
+}
+function memberDomainView<T extends { tags: unknown; sources: string[]; result: Record<string, string> | null }>(d: T): T {
+  const result = d.result ? Object.fromEntries(Object.entries(d.result).map(([k, v]) => [k, MEMBER_HIDDEN_COLUMNS.has(k) ? '' : v])) : null;
+  return { ...d, tags: {}, sources: publicSources(d.sources) as string[], result };
+}
+
+/** Rows a member may read per calendar day (UTC), in memory (one replica; a restart resets it). */
+class DailyBudget {
+  private readonly used = new Map<string, { day: string; n: number }>();
+  constructor(private readonly perDay: number) {}
+  private today(key: string) {
+    const day = new Date().toISOString().slice(0, 10);
+    const u = this.used.get(key);
+    if (!u || u.day !== day) {
+      if (this.used.size > 50_000) this.used.clear();
+      const fresh = { day, n: 0 };
+      this.used.set(key, fresh);
+      return fresh;
+    }
+    return u;
+  }
+  left(key: string) {
+    return this.today(key).n < this.perDay;
+  }
+  add(key: string, n: number) {
+    this.today(key).n += n;
+  }
+}
+
+/** Counts per key in a sliding hour, in memory. */
+class HourlyCount {
+  private readonly hits = new Map<string, number[]>();
+  constructor(private readonly limit: number) {}
+  take(key: string, now = Date.now()) {
+    const recent = (this.hits.get(key) ?? []).filter((t) => now - t < 3_600_000);
+    if (recent.length >= this.limit) {
+      this.hits.set(key, recent);
+      return false;
+    }
+    recent.push(now);
+    this.hits.set(key, recent);
+    if (this.hits.size > 50_000) this.hits.clear();
+    return true;
   }
 }

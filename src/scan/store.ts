@@ -150,6 +150,8 @@ export interface StoredResult {
 export interface DomainQuery {
   /** Part of the domain, a tag or the company name. */
   q?: string;
+  /** Search the domain only (members: not tags or company names). */
+  domainOnly?: boolean;
   /** tranco, commoncrawl, upload (every upload) or one upload's list id. */
   source?: string;
   /** found: an integration was found; nothing: scanned, nothing found; yes: scanned; no: never scanned. */
@@ -742,7 +744,7 @@ export class MemoryScanStore implements ScanStore {
         return { ...structuredClone(k), result: r ? structuredClone(r.row) : null, resultJob: r?.jobId ?? null };
       })
       .filter((d) => {
-        if (q && !(d.domain.includes(q) || JSON.stringify(d.tags).toLowerCase().includes(q) || (d.result?.company ?? '').toLowerCase().includes(q))) return false;
+        if (q && !(d.domain.includes(q) || (!query.domainOnly && (JSON.stringify(d.tags).toLowerCase().includes(q) || (d.result?.company ?? '').toLowerCase().includes(q))))) return false;
         if (query.source && !(query.source === 'upload' ? d.sources.some((s) => s.startsWith('upload-')) : d.sources.includes(query.source))) return false;
         if (query.tool && !(d.result && hasTool(d.result, query.tool))) return false;
         if (query.anyOf && !(d.result && hasAny(d.result, query.anyOf))) return false;
@@ -1462,7 +1464,7 @@ export class PostgresScanStore implements ScanStore {
     // Every value is a parameter; the ORDER BY comes from a fixed list chosen by key.
     const like = query.q?.trim() ? `%${query.q.trim().toLowerCase().replace(/[\\%_]/g, (ch) => `\\${ch}`)}%` : null;
     const where = `
-      ($1::text IS NULL OR d.domain LIKE $1 OR lower(d.tags::text) LIKE $1 OR lower(r.row->>'company') LIKE $1)
+      ($1::text IS NULL OR d.domain LIKE $1${query.domainOnly ? '' : " OR lower(d.tags::text) LIKE $1 OR lower(r.row->>'company') LIKE $1"})
       AND ($2::text IS NULL OR ($2 = 'upload' AND EXISTS (SELECT 1 FROM unnest(d.sources) s WHERE s LIKE 'upload-%')) OR $2 = ANY(d.sources))
       AND ($3::text IS NULL
         OR ($3 = 'found' AND r.domain IS NOT NULL)

@@ -31,7 +31,7 @@ const HTML = String.raw`<!doctype html>
     <a href="#what">What it does</a>
     <a href="/compare">Compare</a>
     <a href="/api/docs">API</a>
-    <a href="#access">Request access</a>
+    <a href="#signup">Sign up</a>
   </nav>
   <a class="signin" href="/auth/login?next=/ui/web-stack-atlas">Sign in</a>
 </header>
@@ -86,6 +86,23 @@ const HTML = String.raw`<!doctype html>
     <div><dt>Compares countries fairly</dt><dd>Every country’s best-ranked domains are scanned to the same depth, so a small country and a large one compare on the same terms.</dd></div>
     <div><dt>Scans at scale</dt><dd>More than two million known domains from Tranco and Common Crawl, scanned in batches or all at once, and exported as CSV.</dd></div>
   </dl>
+</section>
+
+<section class="band" id="signup" aria-labelledby="signup-h">
+  <div class="cols">
+    <div>
+      <h2 id="signup-h">Sign up for free</h2>
+      <p>Browse every site Web Stack Atlas has found: which CMS, shop or other system runs it, how that was recognised, and its languages. Filter by system, country and language, and scan a website yourself.</p>
+      <p class="small">No password: we e-mail you a link to sign in, each time. Company data, agencies, lead scores and downloads stay with Supertext staff and partners (<a href="#access">request access</a>).</p>
+    </div>
+    <form id="signup-form" class="ask" novalidate>
+      <label for="signup-email">E-mail</label>
+      <input id="signup-email" name="email" type="email" autocomplete="email" required maxlength="200">
+      <div class="trap" aria-hidden="true"><label for="signup-website">Website</label><input id="signup-website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
+      <button type="submit" id="signup-go">Send sign-in link</button>
+      <p class="msg" id="signup-msg" role="status"></p>
+    </form>
+  </div>
 </section>
 
 <section class="band" id="access" aria-labelledby="access-h">
@@ -466,6 +483,8 @@ button[type="submit"]:disabled { opacity: .6; cursor: progress; }
 .fields dd { margin: 0; color: var(--ink-2); }
 @media (max-width: 640px) { .fields div { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
 .errs tbody th { width: 22%; }
+.signin-link { max-width: 560px; margin: 0 auto; }
+.signin-link .doc-h { color: var(--heading); font-size: clamp(28px, 4vw, 40px); margin-bottom: 12px; }
 .btn-mint, .btn-line { display: inline-block; font-weight: 600; border-radius: 999px; padding: 11px 22px; text-decoration: none; }
 .btn-mint { background: var(--mint); color: var(--night); }
 .btn-mint:hover { background: var(--mint-hover); color: var(--night); }
@@ -642,6 +661,29 @@ const JS = String.raw`'use strict';
       msg.textContent = err.message;
     } finally {
       $('check-go').disabled = false;
+    }
+  });
+
+  // ---- Sign up / sign in by e-mail ----
+  $('signup-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = $('signup-msg');
+    const email = $('signup-email').value.trim();
+    msg.className = 'msg';
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { msg.className = 'msg bad'; msg.textContent = 'Please enter your e-mail address.'; return; }
+    $('signup-go').disabled = true;
+    try {
+      const res = await fetch('/auth/email/start', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Web-Stack-Atlas-Public': '1' }, body: JSON.stringify({ email, website: $('signup-website').value }) });
+      let data = {};
+      try { data = await res.json(); } catch {}
+      if (!res.ok) throw new Error((data.error && data.error.message) || 'Something went wrong. Please try again.');
+      msg.className = 'msg ok';
+      msg.textContent = 'Check your inbox: we’ve sent you a link to sign in. It works once, for 15 minutes.';
+    } catch (err) {
+      msg.className = 'msg bad';
+      msg.textContent = err.message;
+    } finally {
+      $('signup-go').disabled = false;
     }
   });
 

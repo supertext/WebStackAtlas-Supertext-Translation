@@ -117,6 +117,8 @@ export interface Config {
   oidc: OidcSettings | null;
   /** The API (/api/v1): calls and scans per key and hour. */
   api: { requestsPerHour: number; scansPerHour: number };
+  /** Members (signed up by e-mail): result rows they may read per day, single-site scans per hour. */
+  members: { rowsPerDay: number; scansPerHour: number };
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -144,6 +146,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     api: {
       requestsPerHour: clamp(Number(env.API_REQUESTS_PER_HOUR || 1000), 1, 100_000),
       scansPerHour: clamp(Number(env.API_SCANS_PER_HOUR || 60), 0, 10_000),
+    },
+    members: {
+      rowsPerDay: clamp(Number(env.MEMBER_ROWS_PER_DAY || 2000), 0, 1_000_000),
+      scansPerHour: clamp(Number(env.MEMBER_SCANS_PER_HOUR || 10), 0, 10_000),
     },
     databaseUrl: env.DATABASE_URL ?? '',
     importFromDatabaseUrl: env.IMPORT_FROM_DATABASE_URL ?? '',

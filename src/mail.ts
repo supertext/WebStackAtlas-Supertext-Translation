@@ -10,7 +10,8 @@ export type MailResult = { ok: true } | { ok: false; reason: string };
 
 export interface Mailer {
   /** Whether SendGrid accepted the mail, and SendGrid's reason when not (addresses blanked). Never throws. */
-  send(mail: { subject: string; text: string; replyTo?: string }): Promise<MailResult>;
+  /** `to`: the recipient (default: ACCESS_REQUEST_MAIL_TO). */
+  send(mail: { subject: string; text: string; replyTo?: string; to?: string }): Promise<MailResult>;
 }
 
 /** SendGrid's error text without addresses (it can quote the sender), at most 200 characters. */
@@ -45,7 +46,7 @@ export function sendgridMailer(config: Config, doFetch: typeof fetch): Mailer | 
           method: 'POST',
           headers: { Authorization: `Bearer ${m.apiKey}`, 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            personalizations: [{ to: [address(m.to)] }],
+            personalizations: [{ to: [address(mail.to ?? m.to)] }],
             from: address(m.from),
             ...(mail.replyTo ? { reply_to: { email: mail.replyTo } } : {}),
             subject: mail.subject,

@@ -63,6 +63,8 @@ Service **Web-Stack-Atlas** in *supertext-cms-demos*:
 | `PUBLIC_SCANS_PER_HOUR` | no | New website scans one visitor (IP address) may start per hour on the public page, default `5`. Answers from stored results (scanned in the last 90 days) don't count |
 | `PUBLIC_SCANS_PER_HOUR_TOTAL` | no | New public scans per hour for everyone together, default `60` |
 | `API_REQUESTS_PER_HOUR` | no | Calls per API key and hour, default `1000` |
+| `MEMBER_ROWS_PER_DAY` | no | Sites a member (signed up by e-mail) may read per day in the results and Domains tables, default `2000` |
+| `MEMBER_SCANS_PER_HOUR` | no | Single websites a member may scan per hour, default `10`. Members need e-mail set up (`MAIL_SENDGRID_API_KEY`, `MAIL_FROM`, `ACCESS_REQUEST_MAIL_TO`): the sign-in links go out through SendGrid from `MAIL_FROM` |
 | `API_SCANS_PER_HOUR` | no | Scans (`POST /api/v1/scans`) per API key and hour, default `60`. The service scans three domains at a time whatever the keys |
 
 `SCAN_BASE_URL_FOR_TESTS` is for local tests only: the service refuses to start with it in production. It also refuses to start without the sign-in settings (nobody could use it), with a `SESSION_SECRET` shorter than 32 characters, or with an issuer or `PUBLIC_URL` that isn't https in production.

@@ -24,9 +24,10 @@ export interface SessionUser {
   /**
    * "listed": let in by the Access tab's list (checked again at every request, so removing the
    * entry ends the session); "admin": by role or TOOLBOX_OIDC_ALLOWED_EMAILS, may change the list.
-   * Sessions from before the list existed have none and count as admin.
+   * Sessions from before the list existed have none and count as admin. "member": signed up with an
+   * e-mail address and a sign-in link (members.ts): sees systems only, never company data or downloads.
    */
-  access?: 'admin' | 'listed';
+  access?: 'admin' | 'listed' | 'member';
   /**
    * May change things on the pages: start and manage runs, update and upload lists, the Access
    * list. From the SuperAdmin role at sign-in; sessions from before have none (sign in again).
@@ -80,7 +81,11 @@ export function readSession(secret: string, value: string | undefined, now = Dat
   const user: SessionUser = { sub: p.sub };
   if (typeof p.name === 'string') user.name = p.name;
   if (typeof p.email === 'string') user.email = p.email;
-  user.access = p.access === 'listed' ? 'listed' : 'admin';
+  user.access = p.access === 'listed' || p.access === 'member' ? p.access : 'admin';
+  if (user.access === 'member') {
+    user.superAdmin = false;
+    return user;
+  }
   user.superAdmin = p.superAdmin === true;
   return user;
 }
