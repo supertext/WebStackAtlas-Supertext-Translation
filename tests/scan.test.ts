@@ -71,6 +71,50 @@ describe('fingerprints', () => {
     expect(CONTEXT_TOOLS.has('webflow')).toBe(false);
   });
 
+  it('recognises website builders, shops, more CMS and translation tools (as on the vendors\' sites and docs)', () => {
+    const tools = (html: string, extra: Partial<Page> = {}) => { const ev = new Evidence(); matchPage(page(html, extra), ev); return ev.tools; };
+    const cname = (target: string) => { const ev = new Evidence(); matchCname(target, 'www', ev, 'example.ch'); return ev.tools; };
+    // Builders
+    expect(tools('<!-- This is Squarespace. --><script src="https://static1.squarespace.com/static/vta/x.js"></script>')).toEqual(['squarespace']);
+    expect(cname('ext-cust.squarespace.com')).toEqual(['squarespace']);
+    expect(tools('<link href="https://static.tildacdn.com/css/tilda-grid-3.0.min.css"><div data-tilda-mode="published">')).toEqual(['tilda']);
+    expect(cname('web.jimdo.com')).toEqual(['jimdo']);
+    expect(tools('<meta name="generator" content="Framer 3ee48c3"><img src="https://framerusercontent.com/images/a.png">')).toEqual(['framer']);
+    expect(tools('<meta name="generator" content="Elementor 4.4.2; features: e_font_icon_svg"><link href="/wp-content/plugins/elementor/assets/x.css">'))
+      .toEqual(['wordpress', 'wordpress-elementor']); // the plugin folder is WordPress too
+    // Shops
+    expect(tools('<meta name="generator" content="WooCommerce 11.5.0"><link href="/wp-content/plugins/woocommerce/assets/css/x.css">')).toEqual(['wordpress', 'woocommerce']);
+    expect(tools('<script src="/theme/29e0a738fd32446946076dc2d697194c/js/storefront/storefront.js"></script>')).toEqual(['shopware']);
+    expect(tools('', { headers: { 'sw-language-id': '018b3c891e6471cd89f9bcc9ed0d9300' } })).toEqual(['shopware']);
+    expect(tools('<link href="/themes/Frontend/Responsive/frontend/_public/x.css"><link href="/web/cache/1797851586_56c96f69e3158960ef77819eaa5c54ff.css">')).toEqual(['shopware']);
+    expect(tools('<a href="https://www.cloudkicks.com/on/demandware.store/Sites-cloudkicks-Site/default/Search-Show?cgid=mens">')).toEqual(['salesforce-commerce-cloud']);
+    expect(tools('<img src="https://img.example.com/medias/?context=bWFzdGVyfGltYWdlc3wxNzAwM3xpbWFnZS9qcGVn">')).toEqual(['sap-commerce-cloud']);
+    expect(tools('<img src="/medias/logo.png?context=other">')).toEqual([]);
+    // CMS
+    expect(tools('<img src="/globalassets/images/hero.jpg">')).toEqual(['optimizely']);
+    expect(tools('<img src="/resource/blob/89666/73c5b2d117638cd7dbb182278381d29c/x.jpg">')).toEqual(['coremedia']);
+    expect(tools('<script src="/o/frontend-js-clay-web/x.js"></script>')).toEqual(['liferay']);
+    expect(tools('', { headers: { 'x-powered-by': 'Ibexa Commerce v5' } })).toEqual(['ibexa']);
+    expect(tools('<img src="https://a.storyblok.com/f/113473/x/15bc0a932d/logo.svg">')).toEqual(['storyblok']);
+    expect(tools('<img src="https://images.contentstack.io/v3/assets/blt1/x.png">')).toEqual(['contentstack']);
+    expect(tools('<img src="https://eu-central-1-shared-euc1-02.graphassets.com/abc/x">')).toEqual(['hygraph']);
+    expect(tools('<meta name="generator" content="Concrete CMS"><script src="/concrete/js/jquery.js">')).toEqual(['concrete-cms']);
+    expect(tools('<img src="/media/pages/home/writing/aa858cff43-1750751812/photo.jpg">')).toEqual(['kirby']);
+    expect(tools('<img src="/media/pages/blog/article-title/2993879520-1558446294/x.jpg">')).toEqual(['kirby']);
+    expect(tools('', { headers: { 'x-powered-by': 'Statamic' } })).toEqual(['statamic']);
+    expect(tools('', { headers: { 'x-powered-by': 'ProcessWire CMS, ProCache' } })).toEqual(['processwire']);
+    // Translation tools
+    expect(tools('<script src="https://edge.bablic.com/moxie.min.js" data-oljs="P1"></script>')).toEqual(['bablic']);
+    expect(tools('<select id="ly-languages-switcher">')).toEqual(['langify']);
+    expect(tools('<span class="transcy-money">CHF 20</span>')).toEqual(['transcy']);
+    expect(tools('<script>a.src = ["https://app.lokalise.com/live-js/script.min.js?"]</script>')).toEqual(['lokalise']);
+    expect(tools('<script type="module" src="https://cdn.phrase.com/strings/plugins/editor/latest/ice/index.js"></script>')).toEqual(['phrase']);
+    expect(tools("<script>var _jipt = []; _jipt.push(['project', 'acme']);</script>")).toEqual(['crowdin']);
+    for (const id of ['squarespace', 'woocommerce', 'shopware', 'optimizely', 'bablic']) expect(CONTEXT_TOOLS.has(id)).toBe(false);
+    expect(CATEGORY.get('shopware')).toBe('ecommerce');
+    expect(CATEGORY.get('crowdin')).toBe('translation');
+  });
+
   it('recognises front-end frameworks and web servers, context only', () => {
     const tools = (html: string, extra: Partial<Page> = {}) => { const ev = new Evidence(); matchPage(page(html, extra), ev); return ev.tools; };
     expect(tools('<div data-reactroot="">x</div>')).toEqual(['react']);

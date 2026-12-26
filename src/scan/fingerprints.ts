@@ -105,6 +105,43 @@ export const FINGERPRINTS: Fingerprint[] = [
   // domains pointing www to cdn.webflow.com (since Webflow's move to Cloudflare) or proxy-ssl.webflow.com / proxy.webflow.com (before).
   { id: 'webflow', category: 'cms', generator: /^Webflow\b/i, html: [/<html\b[^>]{0,400}?\sdata-wf-(?:site|page)=/, /(?:cdn\.prod|assets-global|uploads-ssl)\.website-files\.com\//],
     cname: /^(?:cdn|proxy-ssl|proxy)\.webflow\.com$/ },
+  // Website builders (checked 26 Dec 2026 on the vendors' own sites, built with their product, and their help pages).
+  // Squarespace: the comment "This is Squarespace.", Static.SQUARESPACE_CONTEXT, assets on static1.squarespace.com, and
+  // custom domains pointing www to ext-cust.squarespace.com (support.squarespace.com).
+  { id: 'squarespace', category: 'cms', html: [/<!-- This is Squarespace\. -->/, /Static\.SQUARESPACE_CONTEXT/, /\/\/static1\.squarespace\.com\//],
+    cname: /^ext-cust\.squarespace\.com$/ },
+  // Tilda: assets on static.tildacdn.com / tildacdn.net, data-tilda-* attributes (tilda.cc).
+  { id: 'tilda', category: 'cms', html: [/\/\/(?:static|thb|optim|neo)\.tildacdn\.(?:com|net)\//, /\bdata-tilda-(?:mode|root-zone|page-id|project-id)=/] },
+  // Jimdo: custom domains point www to web.jimdo.com (help.jimdo.com); Jimdo sites refuse automated requests,
+  // so the page itself isn't read for Jimdo.
+  { id: 'jimdo', category: 'cms', cname: /^web\.jimdo\.com$/,
+    note: 'Only through the www CNAME Jimdo asks for: sites connected through Jimdo\'s name servers instead aren\'t found.' },
+  // Framer: generator "Framer <build>", assets on framerusercontent.com, Server header "Framer/<build>" (framer.com).
+  { id: 'framer', category: 'cms', generator: /^Framer\b/, headers: { server: /^Framer\// }, html: [/\/\/framerusercontent\.com\//] },
+  // Elementor (WordPress page builder): generator "Elementor <version>", its plugin folders (elementor.com).
+  { id: 'wordpress-elementor', category: 'cms', generator: /^Elementor\b/,
+    html: [/\/wp-content\/plugins\/elementor(?:-pro)?\//, /\bdata-elementor-type=/] },
+
+  // Enterprise and headless CMS (checked 26 Dec 2026 on each vendor's own site, docs or source).
+  // Optimizely (Episerver): media under /globalassets/ and /siteassets/ (GlobalAssetsRoot, SiteAssetsRoot; world.optimizely.com).
+  { id: 'optimizely', category: 'cms', html: [/\/(?:globalassets|siteassets)\/[^"'\s?]{1,200}\.(?:jpe?g|png|webp|svg|gif|pdf|mp4)/i] },
+  // CoreMedia: /resource/blob/<id>/<32 hex>/ and data-cm-* attributes (coremedia.com).
+  { id: 'coremedia', category: 'cms', html: [/\/resource\/(?:cr)?blob\/\d{1,12}\/[0-9a-f]{32}\//, /\bdata-cm-(?:responsive-media|fragment-link|root-navigation)\b/] },
+  // Liferay DXP: its front-end modules under /o/frontend-js-*-web/ and the /combo?browserId= loader (liferay.com).
+  { id: 'liferay', category: 'cms', headers: { 'liferay-portal': /./ }, html: [/\/o\/frontend-js-[a-z-]{1,40}-web\//, /\/combo\?browserId=/] },
+  // Ibexa DXP (formerly eZ Platform): X-Powered-By "Ibexa …", images under /var/<site>/storage/images/ (ibexa.co).
+  { id: 'ibexa', category: 'cms', headers: { 'x-powered-by': /^(?:Ibexa|eZ Platform)\b/ }, html: [/\/var\/[a-z0-9_]{1,40}\/storage\/images\//] },
+  // Headless: assets on the vendors' CDNs (their own sites).
+  { id: 'storyblok', category: 'cms', html: [/\/\/a(?:-[a-z]{2})?\.storyblok\.com\/f\/\d+\//, /\/\/img2\.storyblok\.com\//] },
+  { id: 'contentstack', category: 'cms', html: [/\/\/(?:[a-z]{2}-)?(?:images|assets)\.contentstack\.(?:io|com)\//] },
+  { id: 'hygraph', category: 'cms', html: [/\/\/[a-z0-9-]{1,60}\.graphassets\.com\//, /\/\/media\.graphcms\.com\//] },
+  // Concrete CMS (formerly concrete5): generator, /concrete/js|css/ and its CCM_ variables (concretecms.com).
+  { id: 'concrete-cms', category: 'cms', generator: /^(?:Concrete CMS|concrete5)\b/i, html: [/\/concrete\/(?:js|css)\//, /\bCCM_(?:DISPATCHER_FILENAME|SECURITY_TOKEN)\b/] },
+  // Kirby: files under /media/pages/<page>/<hash>-<timestamp>/ (getkirby.com, forum.getkirby.com).
+  { id: 'kirby', category: 'cms', html: [/\/media\/pages\/(?:[a-z0-9._-]{1,80}\/){1,8}[0-9a-f]{10}-\d{10}\//] },
+  // Statamic and ProcessWire send X-Powered-By by default (send_powered_by_header, $config->usePoweredBy).
+  { id: 'statamic', category: 'cms', headers: { 'x-powered-by': /^Statamic\b/ } },
+  { id: 'processwire', category: 'cms', headers: { 'x-powered-by': /^ProcessWire\b/ }, html: [/\/site\/assets\/files\/\d{1,10}\//, /\/site\/templates\/(?:styles|scripts|js|css)\//] },
   // ---- Site generators and frameworks: the site is built from files (usually in Git), no admin to plug into ----
   // Signals checked against each project's docs and own site (18 Nov 2026), see docs/DEVELOPER.md → Detection.
   { id: 'hugo', category: 'ssg', generator: /^Hugo\b/i, note: SSG_NOTE + ' Hugo adds the tag to the home page unless disableHugoGeneratorInject is set.' },
@@ -178,6 +215,17 @@ export const FINGERPRINTS: Fingerprint[] = [
     note: "Smartling's Global Delivery Network (a translation proxy): a language subdomain points to Smartling." },
   { id: 'linguise', category: 'translation', html: [/\/wp-content\/plugins\/linguise\//] },
   { id: 'multilingualpress', category: 'translation', html: [/\/wp-content\/plugins\/multilingualpress\//] },
+  // More, from the vendors' own install instructions (26 December 2026):
+  { id: 'bablic', category: 'translation', html: [/\/\/[a-z0-9-]{1,20}\.bablic\.com\/[^"'\s]{0,80}\.js/] },
+  { id: 'motionpoint', category: 'translation', html: [/motionpointexpress\.com/],
+    note: 'MotionPoint Express only; MotionPoint\'s enterprise proxy leaves no documented trace on the page.' },
+  { id: 'langify', category: 'translation', html: [/\bly-languages-switcher\b/, /\blangify\.(?:settings|switcher)\b/], note: 'A Shopify app (langify GmbH, Germany).' },
+  { id: 'transcy', category: 'translation', html: [/\btranscy-money\b/], note: 'A Shopify app; machine translation with editing. Its price markup shows on pages with prices.' },
+  // In-context editors of translation management systems: the vendors advise loading them for translators only,
+  // so they are rare on public pages; when there, the company runs that TMS.
+  { id: 'lokalise', category: 'translation', html: [/app\.lokalise\.com\/live-js\//, /window\.LOKALISE_CONFIG\b/] },
+  { id: 'phrase', category: 'translation', html: [/cdn\.phrase\.com\/strings\/plugins\/editor\//, /window\.PHRASEAPP_CONFIG\b/] },
+  { id: 'crowdin', category: 'translation', html: [/\b_jipt\.push\(\s*\[\s*['"]project['"]/, /cdn\.crowdin\.com\/jipt\//] },
 
   // ---- E-commerce ----
   { id: 'shopify', category: 'ecommerce', headers: { 'x-shopid': /./, 'powered-by': /Shopify/i },
@@ -186,6 +234,19 @@ export const FINGERPRINTS: Fingerprint[] = [
     html: [/text\/x-magento-init/, /Mage\.Cookies/, /\/static\/version\d+\/frontend\//, /\/skin\/frontend\//] },
   { id: 'prestashop', category: 'ecommerce', generator: /PrestaShop/i, cookies: /^PrestaShop-/,
     html: [/var prestashop\s*=/, /\/modules\/ps_[a-z]+\//, /\/themes\/[^/]+\/assets\/cache\//] },
+  // WooCommerce: generator "WooCommerce <version>", its plugin folder (woocommerce.com).
+  { id: 'woocommerce', category: 'ecommerce', generator: /^WooCommerce\b/, html: [/\/wp-content\/plugins\/woocommerce\//] },
+  // Shopware 6: storefront files under /theme/<32 hex>/(js|css)/ and the headers sw-language-id / sw-currency-id
+  // (PlatformRequest.php); Shopware 5: /themes/Frontend/Responsive/ and /web/cache/<time>_<hash>.css|js.
+  // Seen on novissa.ch, keimling.de and kaffeepads.ch (Shopware case studies).
+  { id: 'shopware', category: 'ecommerce', headers: { 'sw-language-id': /^[0-9a-f]{32}$/, 'sw-currency-id': /^[0-9a-f]{32}$/ },
+    html: [/\/theme\/[0-9a-f]{32}\/(?:js|css)\//, /\/themes\/Frontend\/Responsive\//, /\/web\/cache\/\d{6,12}_[0-9a-f]{32}\.(?:css|js)/] },
+  // Salesforce Commerce Cloud (B2C, formerly Demandware): /on/demandware.store/Sites-<site>-Site/ and
+  // /on/demandware.static/ (developer.salesforce.com, Trailhead).
+  { id: 'salesforce-commerce-cloud', category: 'ecommerce', html: [/\/on\/demandware\.(?:store|static)\/(?:-\/)?Sites-/] },
+  // SAP Commerce Cloud (Hybris): media at /medias/…?context=<base64 "master|…"> or /medias/sys_master/ (SAP knowledge base;
+  // seen on victorinox.com).
+  { id: 'sap-commerce-cloud', category: 'ecommerce', html: [/\/medias\/[^"'\s]{0,160}[?&]context=bWFzdGVy/, /\/medias\/sys_master\//] },
 
   // ---- Help desk, knowledge base, documentation (mostly on help./support./docs. subdomains) ----
   { id: 'zendesk', category: 'support', spf: /include:mail\.zendesk\.com/i, html: [/static\.zdassets\.com\//],
@@ -339,10 +400,15 @@ export const TOOL_NAMES: Record<string, string> = {
   remix: 'Remix / React Router', alpinejs: 'Alpine.js', htmx: 'htmx',
   nginx: 'nginx', apache: 'Apache HTTP Server', iis: 'Microsoft IIS', litespeed: 'LiteSpeed', caddy: 'Caddy', openresty: 'OpenResty',
   express: 'Node.js (Express)', kestrel: 'Kestrel (ASP.NET Core)',
+  squarespace: 'Squarespace', tilda: 'Tilda', jimdo: 'Jimdo', framer: 'Framer', 'wordpress-elementor': 'Elementor (WordPress)',
+  woocommerce: 'WooCommerce', shopware: 'Shopware', 'salesforce-commerce-cloud': 'Salesforce Commerce Cloud', 'sap-commerce-cloud': 'SAP Commerce Cloud',
+  optimizely: 'Optimizely (Episerver)', coremedia: 'CoreMedia', liferay: 'Liferay', ibexa: 'Ibexa DXP', storyblok: 'Storyblok',
+  contentstack: 'Contentstack', hygraph: 'Hygraph', 'concrete-cms': 'Concrete CMS', kirby: 'Kirby', statamic: 'Statamic', processwire: 'ProcessWire',
+  bablic: 'Bablic', motionpoint: 'MotionPoint Express', langify: 'langify', transcy: 'Transcy', lokalise: 'Lokalise', phrase: 'Phrase', crowdin: 'Crowdin',
 };
 
 /** Translation tools that translate by machine only (a weaker sign than a paid translation workflow). */
-export const MACHINE_TRANSLATION = new Set(['gtranslate', 'google-translate-widget']);
+export const MACHINE_TRANSLATION = new Set(['gtranslate', 'google-translate-widget', 'transcy']);
 
 /** One line of the "How detection works" explanation: what is looked at, and the pattern. */
 export interface Signal {
