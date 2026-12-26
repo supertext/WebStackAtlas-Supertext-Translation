@@ -1,6 +1,6 @@
 # Working on this repository
 
-**Web Stack Atlas**: an internal service on Railway with a staff page and a public page. It finds websites (Switzerland, Liechtenstein and 30 other European countries) that run a system Supertext integrates with, reads the company and the web agency behind them and scores them as leads. Staff sign in with their Supertext account; there is no token API, CLI or MCP. Split off from the Agent Toolbox's *stack scan* on 26 November 2026. Internal, English only. Repo `supertext/WebStackAtlas-Supertext-Translation` (was `Website-System-Scan` until 8 December 2026).
+**Web Stack Atlas**: an internal service on Railway with a staff page and a public page. It finds websites (Switzerland, Liechtenstein and 30 other European countries) that run a system Supertext integrates with, reads the company and the web agency behind them and scores them as leads. Staff sign in with their Supertext account; scripts use the API (`/api/v1`) with a key a signed-in person created. There is no CLI or MCP. Split off from the Agent Toolbox's *stack scan* on 26 November 2026. Internal, English only. Repo `supertext/WebStackAtlas-Supertext-Translation` (was `Website-System-Scan` until 8 December 2026).
 
 ## Stack and commands
 
@@ -11,10 +11,10 @@
 
 ## Rules (always)
 
-- Only `/health`, `/auth/*`, the pages' static files (`/`, `/compare`, `/landing.*`, `/ui/web-stack-atlas/…`) and `/public/api/*` are public. `/public/api/*` gives aggregates only (counts and shares, never domains, companies, agencies or scores), the result of the one site a visitor asks about (systems, languages, title), one random example from the best ranked sites with a CMS or site generator (same fields), and takes access requests; its POSTs need `X-Web-Stack-Atlas-Public: 1` and the own `Origin`, and are rate limited. The page's data comes from `/ui/web-stack-atlas/api/*`, which needs the session cookie **and** the `X-Web-Stack-Atlas-UI: 1` header and refuses other origins; anything but GET/HEAD needs the SuperAdmin role. Never add a route that answers per-domain data without a signed-in person, and never accept a token or a session in a URL.
+- Only `/health`, `/auth/*`, the pages' static files (`/`, `/compare`, `/landing.*`, `/ui/web-stack-atlas/…`), the API docs (`/api/docs`, `/api/v1/openapi.json`) and `/public/api/*` are public. `/public/api/*` gives aggregates only (counts and shares, never domains, companies, agencies or scores), the result of the one site a visitor asks about (systems, languages, title), one random example from the best ranked sites with a CMS or site generator (same fields), and takes access requests; its POSTs need `X-Web-Stack-Atlas-Public: 1` and the own `Origin`, and are rate limited. The page's data comes from `/ui/web-stack-atlas/api/*`, which needs the session cookie **and** the `X-Web-Stack-Atlas-UI: 1` header and refuses other origins; anything but GET/HEAD needs the SuperAdmin role, except creating and revoking one's own API keys (`/keys`, `/keys/revoke`). `/api/v1/*` needs an API key in `Authorization: Bearer` (never the session cookie); a key in the query is refused (`key_in_url`). Keys are created by a signed-in person, shown once, stored only as SHA-256 (`keys.ts`), expire (at most 365 days), and die with an Access-list entry. Never add a route that answers per-domain data without a signed-in person or their key, and never accept a token, key or session in a URL.
 - Sign-in: OIDC against the Person Service, own client `Supertext.WebstackAtlas.UI` (set up like Supertext Plugin Health's), `Administrator` role (or the Access list) to look, `SuperAdmin` to change. Pages keep the referrer policy `same-origin` and sign out with `fetch`.
 - Pages are static files with a strict CSP (`script-src 'self'`, no inline styles or scripts); values from scanned websites are set with `textContent` only, never `innerHTML`.
-- **Never log** session secrets, cookies, OAuth codes, ID tokens, query strings or request bodies. The request log is method, path, status, duration. The smoke test greps the log for secrets; keep that.
+- **Never log** session secrets, cookies, OAuth codes, ID tokens, API keys (or their hashes), query strings or request bodies. The request log is method, path, status, duration. The smoke test greps the log for secrets; keep that.
 - The secrets are `SESSION_SECRET` and the optional `MAIL_SENDGRID_API_KEY` (Railway variables). Names and addresses from access requests never go to a log or the activity log. Never put a secret in the repo, in chat or in logs.
 - Outgoing calls go through `ctx.fetch` with base URLs from `src/config.ts`, except fetching the scanned websites (`scan/http.ts`, with the private-address guard). `SCAN_BASE_URL_FOR_TESTS` must stay refused when `NODE_ENV=production`.
 - Reading a page goes through `withinTime` (`scan/guard.ts`); patterns that run over whole pages must stay linear (bounded quantifiers, anchored starts).
@@ -25,7 +25,7 @@
 
 ## Docs (same commit)
 
-`docs/INSTALLATION.md` (Remy: Railway, settings, sign-in client, data move), `docs/USER_GUIDE.md` (the page), `docs/DEVELOPER.md` (architecture, detection, protocols, tests, releasing), `CHANGELOG.md` under *Unreleased* for every visible change, `README.md` a short overview. New settings: `src/config.ts`, `.env.example` and the settings table in INSTALLATION.
+`docs/INSTALLATION.md` (Remy: Railway, settings, sign-in client, data move), `docs/USER_GUIDE.md` (the page and the API), `docs/DEVELOPER.md` (architecture, detection, protocols, tests, releasing), `CHANGELOG.md` under *Unreleased* for every visible change, `README.md` a short overview; API changes also in `src/apidocs.ts` (the /api/docs page and the OpenAPI file). New settings: `src/config.ts`, `.env.example` and the settings table in INSTALLATION.
 
 ## Releases
 

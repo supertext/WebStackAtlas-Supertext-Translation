@@ -9,7 +9,7 @@ import type { SiteFetcher } from './http.js';
 /** The CSV columns, in order. */
 export const COLUMNS = [
   'domain', 'rank', 'sources', 'tranco_rank', 'cc_rank', 'cc_hosts', 'tags', 'tools', 'cms', 'translation', 'ecommerce', 'pim', 'email', 'marketing', 'support',
-  'docs', 'design', 'collaboration', 'developer', 'data', 'ai', 'automation', 'workplace', 'ssg', 'evidence', 'details', 'generator',
+  'docs', 'design', 'collaboration', 'developer', 'data', 'ai', 'automation', 'workplace', 'ssg', 'frontend', 'server', 'evidence', 'details', 'generator',
   'hubspot_portal', 'hubspot_region', 'hubspot_products',
   'lang', 'languages', 'multilingual', 'title', 'final_url', 'offsite',
   'uid', 'match', 'imprint_names', 'company', 'legal_form', 'seat', 'zip', 'reg_status', 'size_hint', 'founded', 'capital', 'auditor', 'branches',

@@ -30,6 +30,7 @@ const HTML = String.raw`<!doctype html>
     <a href="#check">Check a website</a>
     <a href="#what">What it does</a>
     <a href="/compare">Compare</a>
+    <a href="/api/docs">API</a>
     <a href="#access">Request access</a>
   </nav>
   <a class="signin" href="/auth/login?next=/ui/web-stack-atlas">Sign in</a>
@@ -139,6 +140,7 @@ const COMPARE_HTML = String.raw`<!doctype html>
     <a href="/#atlas">Atlas</a>
     <a href="/#check">Check a website</a>
     <a href="/compare" aria-current="page">Compare</a>
+    <a href="/api/docs">API</a>
     <a href="/#access">Request access</a>
   </nav>
   <a class="signin" href="/auth/login?next=/ui/web-stack-atlas">Sign in</a>
@@ -181,7 +183,7 @@ const COMPARE_HTML = String.raw`<!doctype html>
           <td data-tool="W3Techs">“Well over 20 million” sites with meaningful content</td>
           <td data-tool="Similarweb">100 million+ domains in 190+ countries</td></tr>
         <tr><th scope="row">Technologies recognised</th>
-          <td class="us" data-tool="Web Stack Atlas">96, chosen for localization work: CMS, shops, PIM, translation plugins, help desks, site generators</td>
+          <td class="us" data-tool="Web Stack Atlas">114, chosen for localization work: CMS, shops, PIM, translation plugins, help desks, site generators, front-end frameworks and web servers</td>
           <td data-tool="BuiltWith">About 129,000, by its own count</td>
           <td data-tool="Wappalyzer">No figure published</td>
           <td data-tool="W3Techs">—</td>
@@ -217,7 +219,7 @@ const COMPARE_HTML = String.raw`<!doctype html>
           <td data-tool="W3Techs">—</td>
           <td data-tool="Similarweb">—</td></tr>
         <tr><th scope="row">Lists and exports</th>
-          <td class="us" data-tool="Web Stack Atlas"><a href="/#access">Ask for access</a></td>
+          <td class="us" data-tool="Web Stack Atlas"><a href="/#access">Ask for access</a>: CSV and an <a href="/api/docs">API</a></td>
           <td data-tool="BuiltWith">CSV on every plan; API</td>
           <td data-tool="Wappalyzer">Lead lists, CRM enrichment, API</td>
           <td data-tool="W3Techs">No lists of sites</td>
@@ -446,6 +448,24 @@ button[type="submit"]:disabled { opacity: .6; cursor: progress; }
 }
 @media (max-width: 420px) { .cmp td { grid-template-columns: minmax(0, 1fr); gap: 0; } }
 .cta-links { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 18px; }
+/* The API documentation (/api/docs). */
+.doc-hero { grid-template-columns: minmax(0, 1fr); }
+.doc-hero h1 { max-width: none; }
+.doc-hero .small, .doc-hero code { color: var(--night-text); }
+.doc-hero a { color: var(--mint); }
+.doc code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: .9em; overflow-wrap: anywhere; }
+.doc pre { max-width: 100%; overflow-x: auto; margin: 0 0 16px; padding: 14px 16px; border-radius: 10px; background: var(--night); color: #E8F0EF; font-size: 13px; line-height: 1.5; }
+.doc pre code { overflow-wrap: normal; white-space: pre; }
+.doc h3 { margin: 36px 0 10px; font-size: 18px; color: var(--heading); }
+.doc h3 code { font-size: 1em; }
+.steps { margin: 0 0 16px; padding-left: 22px; max-width: 62ch; }
+.steps li { margin-bottom: 6px; }
+.fields { margin: 0 0 12px; max-width: 80ch; }
+.fields div { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.fields dt { font-weight: 600; color: var(--heading); }
+.fields dd { margin: 0; color: var(--ink-2); }
+@media (max-width: 640px) { .fields div { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+.errs tbody th { width: 22%; }
 .btn-mint, .btn-line { display: inline-block; font-weight: 600; border-radius: 999px; padding: 11px 22px; text-decoration: none; }
 .btn-mint { background: var(--mint); color: var(--night); }
 .btn-mint:hover { background: var(--mint-hover); color: var(--night); }

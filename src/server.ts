@@ -2,6 +2,7 @@ import { serve } from '@hono/node-server';
 import { AccessList } from './access.js';
 import { Activity } from './activity.js';
 import { createApp } from './app.js';
+import { ApiKeys } from './keys.js';
 import { loadConfig } from './config.js';
 import { AccessRequests } from './requests.js';
 import { PostgresScanStore } from './scan/store.js';
@@ -19,6 +20,7 @@ async function main() {
   const activity = new Activity();
   const access = new AccessList();
   const requests = new AccessRequests();
+  const keys = new ApiKeys();
   let disk: PostgresDiskMeter | null = null;
 
   // The HTTP server answers /health from the start (Railway's health check), and everything else
@@ -44,12 +46,13 @@ async function main() {
     if (config.importFromDatabaseUrl) await importOnce(config.databaseUrl, config.importFromDatabaseUrl, activity);
     await access.usePostgres(config.databaseUrl);
     await requests.usePostgres(config.databaseUrl);
+    await keys.usePostgres(config.databaseUrl);
     disk = new PostgresDiskMeter(config.databaseUrl, config.dbVolumeMb);
   } else {
     console.warn('Web Stack Atlas: DATABASE_URL is not set; lists, runs and results are kept in memory only and lost on restart.');
   }
 
-  ready = createApp({ config, log: (l) => console.log(l), startScan: true, activity, access, requests, disk });
+  ready = createApp({ config, log: (l) => console.log(l), startScan: true, activity, access, requests, disk, keys });
   activity.info('service', `Started, version ${VERSION}.`);
 }
 

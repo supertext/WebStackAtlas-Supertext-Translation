@@ -6,11 +6,11 @@
 
 export type Category =
   | 'cms' | 'translation' | 'ecommerce' | 'pim' | 'email' | 'marketing' | 'support' | 'docs' | 'design' | 'collaboration'
-  | 'developer' | 'data' | 'ai' | 'automation' | 'workplace' | 'ssg';
+  | 'developer' | 'data' | 'ai' | 'automation' | 'workplace' | 'ssg' | 'frontend' | 'server';
 
 /** Every category in output order (also the CSV columns between `tools` and `evidence`). */
 export const CATEGORIES: Category[] = [
-  'cms', 'translation', 'ecommerce', 'pim', 'email', 'marketing', 'support', 'docs', 'design', 'collaboration', 'developer', 'data', 'ai', 'automation', 'workplace', 'ssg',
+  'cms', 'translation', 'ecommerce', 'pim', 'email', 'marketing', 'support', 'docs', 'design', 'collaboration', 'developer', 'data', 'ai', 'automation', 'workplace', 'ssg', 'frontend', 'server',
 ];
 
 export interface Fingerprint {
@@ -46,6 +46,8 @@ export interface Fingerprint {
 }
 
 const SSG_NOTE = 'The content lives in files (often Git), not in an admin: a lead for a Git or file-based translation workflow rather than a plugin.';
+const FRONTEND_NOTE = 'Read from the page the server sends: a front end built only in the browser (an empty <div id="root"> filled by a script) leaves no trace there. Context only.';
+const SERVER_NOTE = 'From the Server header: the software that answered. Behind a CDN (Cloudflare, Akamai, …) it names the CDN instead, and many sites hide it. Context only.';
 const ADOBE_NOTE = 'Weak: the record means an enterprise Adobe account with company sign-in (Creative Cloud, which includes InDesign and Illustrator, or Acrobat). Context only.';
 
 export const FINGERPRINTS: Fingerprint[] = [
@@ -98,6 +100,11 @@ export const FINGERPRINTS: Fingerprint[] = [
       /\/_content\/Kentico\.[A-Za-z.]{1,40}\//, /\/kentico\.resource\//i] },
   { id: 'wix', category: 'cms', generator: /Wix\.com/i, headers: { 'x-wix-request-id': /./ },
     html: [/static\.wixstatic\.com/, /static\.parastorage\.com/], cname: /wixdns\.net$/ },
+  // Webflow (checked 26 Dec 2026 on webflow.com, itself a Webflow site, and in Webflow's help): the generator tag
+  // "Webflow", the attributes data-wf-site / data-wf-page on <html>, assets on *.website-files.com, and custom
+  // domains pointing www to cdn.webflow.com (since Webflow's move to Cloudflare) or proxy-ssl.webflow.com / proxy.webflow.com (before).
+  { id: 'webflow', category: 'cms', generator: /^Webflow\b/i, html: [/<html\b[^>]{0,400}?\sdata-wf-(?:site|page)=/, /(?:cdn\.prod|assets-global|uploads-ssl)\.website-files\.com\//],
+    cname: /^(?:cdn|proxy-ssl|proxy)\.webflow\.com$/ },
   // ---- Site generators and frameworks: the site is built from files (usually in Git), no admin to plug into ----
   // Signals checked against each project's docs and own site (18 Nov 2026), see docs/DEVELOPER.md → Detection.
   { id: 'hugo', category: 'ssg', generator: /^Hugo\b/i, note: SSG_NOTE + ' Hugo adds the tag to the home page unless disableHugoGeneratorInject is set.' },
@@ -259,6 +266,39 @@ export const FINGERPRINTS: Fingerprint[] = [
   { id: 'atropim', category: 'pim', sub: [/AtroPIM|AtroCore/] },
   { id: 'pimcore', category: 'pim', headers: { 'x-powered-by': /pimcore/i },
     html: [/\/image-thumb__\d+__/, /\/bundles\/pimcore[a-z]*\//], sub: [/pimcore/i] },
+
+  // ---- Front-end frameworks (context only). Markers from each project's own source or docs (26 Dec 2026):
+  // React: data-reactroot on the server-rendered root (React 16 changelog; gone since React 18), and the
+  // React frameworks' own data: Next.js (__NEXT_DATA__, self.__next_f), Gatsby (___gatsby), Remix / React Router.
+  // Vue: scoped-style attributes data-v-<8 hex> (compiler-sfc), Vue 2's SSR attribute data-server-rendered, Nuxt's root.
+  // Angular: ng-version on the root component (packages/core). AngularJS: the ng-app directive.
+  // Svelte: scoped-style classes svelte-<hash> (docs); SvelteKit: its __sveltekit_<id> global and the template's data-sveltekit-preload-*.
+  { id: 'react', category: 'frontend', context: true, html: [/\bdata-reactroot\b/, /id=["']__NEXT_DATA__["']/, /\bself\.__next_f\b/, /id=["']___gatsby["']/, /\b__remixContext\b/, /\b__reactRouterContext\b/],
+    note: 'Next.js, Gatsby and Remix sites count as React too. ' + FRONTEND_NOTE },
+  { id: 'vuejs', category: 'frontend', context: true, html: [/\bdata-v-[0-9a-f]{8}\b/, /\bdata-server-rendered=["']true["']/, /id=["']__nuxt["']/],
+    note: 'Nuxt sites count as Vue too. ' + FRONTEND_NOTE },
+  { id: 'angular', category: 'frontend', context: true, html: [/\bng-version=["']\d/], note: FRONTEND_NOTE },
+  { id: 'angularjs', category: 'frontend', context: true, html: [/<(?:html|body|div|main|section)\b[^>]{0,400}?\s(?:data-)?ng-app\b/],
+    note: 'AngularJS (1.x, end of support in January 2022), not today\'s Angular. ' + FRONTEND_NOTE },
+  { id: 'svelte', category: 'frontend', context: true, html: [/\bsvelte-(?=[a-z]{0,7}\d)[a-z0-9]{5,8}\b/, /\b__sveltekit_[a-z0-9]{1,20}\b/], note: FRONTEND_NOTE },
+  { id: 'sveltekit', category: 'frontend', context: true, html: [/\b__sveltekit_[a-z0-9]{1,20}\b/, /\bdata-sveltekit-preload-(?:data|code)\b/], note: FRONTEND_NOTE },
+  { id: 'remix', category: 'frontend', context: true, html: [/\b__remixContext\b/, /\b__reactRouterContext\b/], note: FRONTEND_NOTE },
+  { id: 'alpinejs', category: 'frontend', context: true, html: [/\sx-data(?:=|[\s>])/, /\/\/(?:cdn\.jsdelivr\.net\/npm|unpkg\.com)\/alpinejs@/], note: FRONTEND_NOTE },
+  { id: 'htmx', category: 'frontend', context: true, html: [/\shx-(?:get|post|put|patch|delete|boost)=/, /\/\/(?:cdn\.jsdelivr\.net\/npm|unpkg\.com)\/htmx\.org@/], note: FRONTEND_NOTE },
+
+  // ---- Web servers (context only): the Server header (X-Powered-By for Express). Values from each server's own
+  // docs or source (26 Dec 2026): nginx (server_tokens), Apache httpd (ServerTokens, "Apache/2.4.2"; not
+  // Apache-Coyote, which is Tomcat), IIS (Microsoft-IIS/<version>, removeServerHeader), LiteSpeed (Server Signature),
+  // Caddy (ServerHeader = "Caddy"), OpenResty (openresty.org), Express (X-Powered-By: Express), Kestrel (ServerName = "Kestrel").
+  { id: 'nginx', category: 'server', context: true, headers: { server: /^nginx\b/i }, note: SERVER_NOTE },
+  { id: 'apache', category: 'server', context: true, headers: { server: /^Apache(?![-\w])/ }, note: SERVER_NOTE },
+  { id: 'iis', category: 'server', context: true, headers: { server: /^Microsoft-IIS\b/i }, note: SERVER_NOTE },
+  { id: 'litespeed', category: 'server', context: true, headers: { server: /^LiteSpeed\b/i }, note: SERVER_NOTE },
+  { id: 'caddy', category: 'server', context: true, headers: { server: /^Caddy\b/ }, note: SERVER_NOTE },
+  { id: 'openresty', category: 'server', context: true, headers: { server: /^openresty\b/i }, note: 'OpenResty is nginx with Lua. ' + SERVER_NOTE },
+  { id: 'express', category: 'server', context: true, headers: { 'x-powered-by': /^Express\b/ },
+    note: 'Express runs on Node.js. Express sends X-Powered-By: Express unless the app switches it off; plain Node.js servers send nothing that names them. Context only.' },
+  { id: 'kestrel', category: 'server', context: true, headers: { server: /^Kestrel\b/ }, note: 'Kestrel is ASP.NET Core\'s own server (.NET). ' + SERVER_NOTE },
 ];
 
 /** Every tool id, in output order (fingerprints, then the DNS-based ones). */
@@ -294,7 +334,11 @@ export const TOOL_NAMES: Record<string, string> = {
   conveythis: 'ConveyThis', localize: 'Localize', 'transifex-live': 'Transifex Live', smartling: 'Smartling', linguise: 'Linguise',
   multilingualpress: 'MultilingualPress',
   hugo: 'Hugo', jekyll: 'Jekyll', gatsby: 'Gatsby', astro: 'Astro', eleventy: 'Eleventy', docusaurus: 'Docusaurus', hexo: 'Hexo',
-  mkdocs: 'MkDocs', vitepress: 'VitePress', nextjs: 'Next.js', nuxt: 'Nuxt',
+  mkdocs: 'MkDocs', vitepress: 'VitePress', nextjs: 'Next.js', nuxt: 'Nuxt', webflow: 'Webflow',
+  react: 'React', vuejs: 'Vue.js', angular: 'Angular', angularjs: 'AngularJS', svelte: 'Svelte', sveltekit: 'SvelteKit',
+  remix: 'Remix / React Router', alpinejs: 'Alpine.js', htmx: 'htmx',
+  nginx: 'nginx', apache: 'Apache HTTP Server', iis: 'Microsoft IIS', litespeed: 'LiteSpeed', caddy: 'Caddy', openresty: 'OpenResty',
+  express: 'Node.js (Express)', kestrel: 'Kestrel (ASP.NET Core)',
 };
 
 /** Translation tools that translate by machine only (a weaker sign than a paid translation workflow). */

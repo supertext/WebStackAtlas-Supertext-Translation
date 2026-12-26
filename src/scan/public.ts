@@ -26,13 +26,16 @@ export const EXAMPLE_POOL = 500;
 /** A stored result younger than this answers a scan request; older ones are scanned again. */
 export const STORED_DAYS = 90;
 /** Top-level domains a visitor may ask about: the 32 countries and the usual generic ones. */
-const SCAN_TLDS = [...COUNTRY_TLDS, 'com', 'net', 'org', 'eu', 'io', 'info', 'biz', 'swiss', 'app', 'dev', 'shop', 'online', 'site', 'co'];
+export const SCAN_TLDS = [...COUNTRY_TLDS, 'com', 'net', 'org', 'eu', 'io', 'info', 'biz', 'swiss', 'app', 'dev', 'shop', 'online', 'site', 'co'];
 
-const CATEGORY_NAMES: Record<Category, string> = {
+export const CATEGORY_NAMES: Record<Category, string> = {
   cms: 'CMS', ssg: 'Site generator or framework', translation: 'Translation tool', ecommerce: 'E-commerce', pim: 'PIM', email: 'Email marketing',
   design: 'Design files', docs: 'Documentation and office', support: 'Customer support', collaboration: 'Project management and collaboration',
   developer: 'Developer tools', automation: 'Automation', data: 'Reporting', ai: 'AI assistants', marketing: 'Marketing', workplace: 'Workplace',
+  frontend: 'Front-end framework', server: 'Web server',
 };
+/** Context-only categories a visitor sees in the website check. */
+const SHOWN_CONTEXT = new Set<Category>(['frontend', 'server']);
 /** Where a Supertext plugin makes sense to mention. */
 const PLUGIN_CATEGORIES = new Set<Category>(['cms', 'ecommerce', 'pim', 'email', 'marketing', 'support', 'docs', 'design']);
 
@@ -76,7 +79,9 @@ export interface PublicSystem {
 
 /** What a visitor sees about one site: the systems, languages and title, nothing about the company. */
 export function publicView(domain: string, row: Row | null, plugins: PluginCatalog) {
-  const tools = row ? row.tools.split(' ').filter((t) => t && !CONTEXT_TOOLS.has(t)) : [];
+  // Context-only tools stay out (Microsoft 365 and the like come from DNS records), except the front-end
+  // framework and the web server: they are what the page itself shows.
+  const tools = row ? row.tools.split(' ').filter((t) => t && (!CONTEXT_TOOLS.has(t) || SHOWN_CONTEXT.has(CATEGORY.get(t) ?? 'workplace'))) : [];
   const systems: PublicSystem[] = tools.map((id) => {
     const category = CATEGORY.get(id) ?? 'other';
     // Plain WordPress: Supertext's WordPress plugins (Polylang, WPML) are listed under their own ids.
@@ -89,7 +94,7 @@ export function publicView(domain: string, row: Row | null, plugins: PluginCatal
     return { id, name: TOOL_NAMES[id] ?? id, category, categoryName: category === 'other' ? 'Other' : CATEGORY_NAMES[category], ...(plugin ? { plugin } : {}), ...(link ? { link } : {}) };
   });
   const languages = row ? row.languages.split(' ').filter(Boolean) : [];
-  return { domain, found: systems.length > 0, systems, languages, title: row?.title ?? '' };
+  return { domain, found: systems.some((x) => !CONTEXT_TOOLS.has(x.id)), systems, languages, title: row?.title ?? '' };
 }
 
 const ip = (c: Context) => (c.req.header('x-forwarded-for') ?? '').split(',')[0].trim() || 'direct';

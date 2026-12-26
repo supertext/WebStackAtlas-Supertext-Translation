@@ -17,6 +17,7 @@ import { onlyList, Runner } from './runner.js';
 import { MAX_UPLOAD_BYTES, refreshBuiltIn, saveUpload } from './sources.js';
 import { MemoryScanStore, PostgresScanStore, type AllFilter, type DomainList, type DomainQuery, type DomainRow, type Job, type LangFilter, type ScanStore } from './store.js';
 import { publicRoutes } from './public.js';
+import { apiRoutes } from './api.js';
 import { uiRoutes } from './ui.js';
 
 /**
@@ -51,6 +52,7 @@ export function createWebStackAtlas(options: WebStackAtlasOptions = {}): Tool {
     description: 'Finds Swiss websites running a CMS, shop, PIM, Mailchimp or HubSpot that Supertext integrates with (batches or everything, GUI at /ui/web-stack-atlas).',
     api: (ctx) => state(ctx).api,
     public: (ctx) => state(ctx).publicApi,
+    keyApi: (ctx) => state(ctx).keyApi,
     ui: () => uiRoutes(),
     start: async (ctx) => {
       const s = state(ctx);
@@ -95,6 +97,7 @@ export const webStackAtlas = createWebStackAtlas();
 interface State {
   api: Hono;
   publicApi: Hono;
+  keyApi: Hono;
   runner: Runner;
   store: ScanStore;
   ready: Promise<void>;
@@ -602,7 +605,8 @@ function build(ctx: ToolContext, options: WebStackAtlasOptions): State {
   });
 
   const publicApi = publicRoutes({ config: ctx.config, store, runner, plugins, activity: ctx.activity, requests: ctx.requests, mailer: ctx.mailer });
-  return { api, publicApi, runner, store, ready, plugins, pruneRuns };
+  const keyApi = apiRoutes({ config: ctx.config, store, runner, plugins, activity: ctx.activity });
+  return { api, publicApi, keyApi, runner, store, ready, plugins, pruneRuns };
 }
 
 /**

@@ -75,8 +75,8 @@ describe('lead score', () => {
     // Machine translation counts less; WPML counts as translating.
     expect(leadScore(row({ tools: 'wordpress gtranslate' }), status).reasons).toContain('machine-translates with GTranslate');
     expect(leadScore(row({ tools: 'wordpress wordpress-wpml' }), status).score).toBe(35 + 15);
-    // Only a tool with another plugin (Mailchimp), or one planned.
-    expect(leadScore(row({ tools: 'mailchimp' }), status).score).toBe(15);
+    // Only a tool with another plugin (HubSpot), or one planned.
+    expect(leadScore(row({ tools: 'hubspot' }), status).score).toBe(15);
     expect(leadScore(row({ tools: 'contentful' }), status).score).toBe(10);
   });
 

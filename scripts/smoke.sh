@@ -93,11 +93,23 @@ api "$base/ui/web-stack-atlas/api/activity?source=web-stack-atlas" | grep -q "Tr
 api "$base/ui/web-stack-atlas/api/activity?source=service" | grep -q "New access request (mailed)" || fail "access request mailed to the SendGrid stand-in"
 [ "$(api "$base/ui/web-stack-atlas/api/activity?level=error" | field "b=>b.entries.length")" = 0 ] || fail "activity: unexpected errors"
 
+# The API: a key from the page, used as a bearer token; refused without it and in the address.
+curl -sf "$base/api/docs" | grep -q 'GET /domains/{domain}' || fail "API docs"
+curl -sf "$base/api/v1/openapi.json" | grep -q '"openapi":"3.1.0"' || fail "OpenAPI file"
+api_key=$(api -H 'Content-Type: application/json' --data '{"name":"smoke","days":30}' "$base/ui/web-stack-atlas/api/keys" | field "b=>b.key")
+[[ "$api_key" == wsa_* ]] || fail "create API key"
+[ "$(curl -s -o /dev/null -w '%{http_code}' "$base/api/v1/technologies")" = 401 ] || fail "API without key"
+[ "$(curl -s -o /dev/null -w '%{http_code}' "$base/api/v1/technologies?api_key=$api_key")" = 400 ] || fail "API key in the address"
+curl -s -H "Authorization: Bearer $api_key" "$base/api/v1/technologies" | grep -q '"id":"webflow"' || fail "API technologies"
+curl -s -H "Authorization: Bearer $api_key" "$base/api/v1/domains/wp.ch" | grep -q '"id":"wordpress"' || fail "API domain look-up"
+
 # Nothing secret in the service's log.
 logs=$(cat "$work/app.log")
 grep -qF "$session_secret" <<<"$logs" && fail "session secret in log"
 grep -qE "code=|state=|v2\.|eyJ" <<<"$logs" && fail "sign-in code, state, cookie or ID token in log"
 grep -qF "$mail_key" <<<"$logs" && fail "SendGrid key in log"
 grep -qiE "grace|smoke@example" <<<"$logs" && fail "access request details in log"
+grep -qF "$api_key" <<<"$logs" && fail "API key in log"
+grep -qF "${api_key:4:20}" <<<"$logs" && fail "part of the API key in log"
 
 echo "Smoke test passed."

@@ -1,6 +1,6 @@
 # User guide: Web Stack Atlas
 
-Finds websites that run a system Supertext integrates with (CMS, shop, PIM and more), who builds them, and how good a lead each one is, for sales and partner work. Open **https://www.webstackatlas.com** and *Sign in with Supertext* with your Supertext account (staff with the `Administrator` role, as for Plugin Health, or someone on the *Access* list). There is no token, CLI or MCP: everything happens on the page, and the CSV downloads take the results elsewhere.
+Finds websites that run a system Supertext integrates with (CMS, shop, PIM and more), who builds them, and how good a lead each one is, for sales and partner work. Open **https://www.webstackatlas.com** and *Sign in with Supertext* with your Supertext account (staff with the `Administrator` role, as for Plugin Health, or someone on the *Access* list). Everything happens on the page; the CSV downloads and the [API](#api) (with a key you create on the *API* tab) take the results elsewhere. There is no CLI or MCP.
 
 ## The public page
 
@@ -10,6 +10,8 @@ Finds websites that run a system Supertext integrates with (CMS, shop, PIM and m
 - **Check a website:** on load it shows an example, one of the best ranked sites we found a CMS or site generator on, at random (*Show another* picks a new one).
   Then enter an address (Swiss, Liechtenstein or another of the 32 country endings, or `.com`, `.eu`, `.org` and a few more). If we scanned it in the last 90 days, you see that result and its date; otherwise it's scanned at once (a few seconds). It shows the systems by category, the languages, and where Supertext has a plugin (or one planned), each linked to its page on integrations.supertext.com. A website not on our lists is scanned without being stored. Each visitor can start 5 new scans an hour (answers from stored results don't count).
 - **Request access:** name, e-mail, company and a note. The request lands on the *Access* tab (below) and, when e-mail is set up, in Remy's inbox; the reply goes to the address given.
+
+*API* (https://www.webstackatlas.com/api/docs) documents the API for people with access (below).
 
 *Compare* (https://www.webstackatlas.com/compare) sets Web Stack Atlas side by side with BuiltWith, Wappalyzer, W3Techs and Similarweb, with sources.
 
@@ -51,7 +53,7 @@ Not the SWITCH .ch zone file: SWITCH allows it only for fighting cybercrime and 
 
 | Category | Tools (ids, as in the CSV) |
 | --- | --- |
-| CMS | `wordpress`, `wordpress-wpml`, `wordpress-polylang`, `drupal`, `typo3`, `joomla`, `contao`, `craft-cms`, `neos`, `umbraco`, `silverstripe`, `wagtail`, `django-cms`, `ghost`, `grav`, `orchard-core`, `apostrophecms`, `adobe-experience-manager`, `magnolia`, `sitecore`, `contentful`, `sanity`, `wix`, `strapi`, `directus`, `payload-cms`, `hubspot-cms` |
+| CMS | `wordpress`, `wordpress-wpml`, `wordpress-polylang`, `drupal`, `typo3`, `joomla`, `contao`, `craft-cms`, `neos`, `umbraco`, `silverstripe`, `wagtail`, `django-cms`, `ghost`, `grav`, `orchard-core`, `apostrophecms`, `adobe-experience-manager`, `magnolia`, `kentico` (Xperience 13 and Xperience by Kentico), `sitecore`, `contentful`, `sanity`, `wix`, `webflow`, `strapi`, `directus`, `payload-cms`, `hubspot-cms` |
 | Site generators and frameworks | `hugo`, `jekyll`, `gatsby`, `astro`, `eleventy`, `docusaurus`, `hexo`, `mkdocs`, `vitepress`, `nextjs`, `nuxt` (content in files, often Git: a lead for a file-based workflow, not a plugin) |
 | Translation tools (competitors) | `weglot`, `translatepress`, `gtranslate`, `google-translate-widget`, `conveythis`, `localize`, `transifex-live`, `smartling`, `linguise`, `multilingualpress` |
 | E-commerce | `shopify`, `magento`, `prestashop` |
@@ -67,14 +69,16 @@ Not the SWITCH .ch zone file: SWITCH allows it only for fighting cybercrime and 
 | AI | `claude-chatgpt-and-copilot` (company accounts with Anthropic or OpenAI; the evidence says which), `mistral-ai` |
 | Automation | `n8n` |
 | Workplace (context) | `microsoft-365`, `google-workspace`, `atlassian-cloud`, `salesforce` |
+| Front-end frameworks (context) | `react` (Next.js, Gatsby and Remix sites count too), `vuejs` (Nuxt too), `angular`, `angularjs`, `svelte`, `sveltekit`, `remix` (Remix / React Router), `alpinejs`, `htmx` |
+| Web servers (context) | `nginx`, `apache`, `iis`, `litespeed`, `caddy`, `openresty`, `express` (Node.js), `kestrel` (ASP.NET Core) |
 
-Workplace tools are on a large share of all domains (Microsoft 365 on about a third of the top Swiss sites). They're filled in for every result but don't make a domain a result by themselves, unless you tick them under *Keep sites with*.
+Workplace tools are on a large share of all domains (Microsoft 365 on about a third of the top Swiss sites). They're filled in for every result but don't make a domain a result by themselves, unless you tick them under *Keep sites with*. The same goes for front-end frameworks and web servers: they describe a site (and show in the public website check) but aren't a reason to contact it. Frameworks are read from the page the server sends, so a site built only in the browser shows none; the web server comes from the `Server` header, which behind a CDN such as Cloudflare names the CDN, so no server is shown then. Sites scanned before 26 December 2026 show frameworks, servers and Webflow after their next scan.
 
-Almost every integration on the integrations site is covered, including those on the roadmap or requested. Not scanned, because they leave no trace on a website or in DNS: Plytix, Quanos, MadCap IXIA CCMS, Trados Studio, MultiTerm, Quickterm, TermWeb, CorelDRAW, UiPath, Blackbird, BeLazy, Looker, Gemini, Llama, Cohere, Grok, Snowflake CoWork and plain Git. Some signals are weak (a GitHub link, a Power BI entry in a security header, the Adobe record): the evidence column says which one it was.
+Every integration on the integrations site that leaves a trace on a website is covered, including those in development (Webflow, Wix, Mailchimp, Drupal API v2: the same sites as Drupal), on the roadmap or requested. Not scanned, because they leave no trace on a website or in DNS: Plytix, Quanos, MadCap IXIA CCMS, Trados Studio, MultiTerm, Quickterm, TermWeb, CorelDRAW, UiPath, Blackbird, BeLazy, Looker, Gemini, Llama, Cohere, Grok, Snowflake CoWork and plain Git. Some signals are weak (a GitHub link, a Power BI entry in a security header, the Adobe record): the evidence column says which one it was.
 
 ## The CSV
 
-One row per domain with at least one tool, best rank first. Columns: `domain, rank`, `sources` (where the domain came from), `tranco_rank`, `cc_rank` (Common Crawl harmonic-centrality rank), `cc_hosts` (hosts Common Crawl saw under it: a size signal), `tags` (columns of your uploads, `Status: Kunde; Owner: …`), `tools`, the tools by category (`cms, ecommerce, pim, email, marketing, support, docs, design, collaboration, developer, data, ai, automation, workplace, ssg`; `ssg` is site generators and frameworks such as Hugo, Jekyll, Astro, Next.js), `evidence` (short labels of the signals per tool, e.g. `zendesk:spf+cname(support→acme.zendesk.com)`), `details` (what exactly was found, one line per tool in words with the concrete item, e.g. `strapi: The subdomain cms.acme.ch exists and its page https://cms.acme.ch/admin shows <title>Strapi Admin</title>`; verification tokens are shortened), `generator` (often with a version), `hubspot_portal, hubspot_region, hubspot_products`, `lang, languages, multilingual, title, final_url, offsite` (redirects to another site: parked domains), `uid, match` (`uid` = CHE number from the site; `imprint` = the company name the imprint gives, found in Zefix with exactly that name; `name` = unique match on the domain name, check it), `imprint_names` (the company names read from the imprint, with postcode and town), `company, legal_form, seat, zip, reg_status`, `size_hint` (`≤10 FTE (no auditor)`: an AG, GmbH or cooperative without an auditor, which the law allows only with at most 10 full-time staff; `Big Four auditor`: audited by PwC, KPMG, EY or Deloitte, usually a larger company; `audited`; `sole proprietorship`, `partnership`, `public body`), `founded` (date of the register entry, or `before 2016` when the company is older than the online gazette), `capital` (share capital as last published since 2016, often empty for older companies), `auditor, branches`, `taken_over` (companies it has absorbed), `purpose, register_url`, `dns_error`. UTF-8 with BOM; cells that would start a formula in Excel get a leading apostrophe.
+One row per domain with at least one tool, best rank first. Columns: `domain, rank`, `sources` (where the domain came from), `tranco_rank`, `cc_rank` (Common Crawl harmonic-centrality rank), `cc_hosts` (hosts Common Crawl saw under it: a size signal), `tags` (columns of your uploads, `Status: Kunde; Owner: …`), `tools`, the tools by category (`cms, ecommerce, pim, email, marketing, support, docs, design, collaboration, developer, data, ai, automation, workplace, ssg, frontend, server`; `ssg` is site generators and frameworks such as Hugo, Jekyll, Astro, Next.js; `frontend` front-end frameworks; `server` the web server), `evidence` (short labels of the signals per tool, e.g. `zendesk:spf+cname(support→acme.zendesk.com)`), `details` (what exactly was found, one line per tool in words with the concrete item, e.g. `strapi: The subdomain cms.acme.ch exists and its page https://cms.acme.ch/admin shows <title>Strapi Admin</title>`; verification tokens are shortened), `generator` (often with a version), `hubspot_portal, hubspot_region, hubspot_products`, `lang, languages, multilingual, title, final_url, offsite` (redirects to another site: parked domains), `uid, match` (`uid` = CHE number from the site; `imprint` = the company name the imprint gives, found in Zefix with exactly that name; `name` = unique match on the domain name, check it), `imprint_names` (the company names read from the imprint, with postcode and town), `company, legal_form, seat, zip, reg_status`, `size_hint` (`≤10 FTE (no auditor)`: an AG, GmbH or cooperative without an auditor, which the law allows only with at most 10 full-time staff; `Big Four auditor`: audited by PwC, KPMG, EY or Deloitte, usually a larger company; `audited`; `sole proprietorship`, `partnership`, `public body`), `founded` (date of the register entry, or `before 2016` when the company is older than the online gazette), `capital` (share capital as last published since 2016, often empty for older companies), `auditor, branches`, `taken_over` (companies it has absorbed), `purpose, register_url`, `dns_error`. UTF-8 with BOM; cells that would start a formula in Excel get a leading apostrophe.
 
 Headcount and revenue aren't in any free Swiss register (the federal business register keeps headcounts confidential); `size_hint` is the closest free signal. The page shows the size hint, the year the company was registered and the capital under the company name (a brand can be older than the company that runs it today).
 
@@ -95,13 +99,36 @@ Use the results for research and personalised contact, not for bulk cold email (
 | `superadmin_only` | The page API: starting or managing runs and changing lists needs the `SuperAdmin` role (sign out and in again after getting it). |
 | `bad_entry` | Not an address or a domain starting with `@`. |
 | `signed_out`, `forbidden` | The session has ended (sign in again), or the request didn't come from Web Stack Atlas's own page. |
+| `bad_key_name`, `bad_key_days`, `too_many_keys` | The *API* tab: a key needs a name (up to 80 characters) and lasts 30, 90 or 365 days; everyone can have 10 keys. |
+
+The API's own error codes (`no_key`, `bad_key`, `key_in_url`, `bad_domain`, `not_scanned`, `rate_limited`, `busy`) are listed in the [API documentation](https://www.webstackatlas.com/api/docs#lim-h).
 
 ## Activity
 
 What the service did in the background, newest first: downloads (start, every 10 %, done or why they failed), scans (started, done, paused, failed, continued after a restart), pages it skipped because reading them took too long, uploads, changes to the Access list and restarts. It's the *Activity* tab (a red number on it counts errors you haven't seen); it updates every 5 seconds and shows how full the database disk is. When the database itself is down, the service still shows what it kept in memory since it started.
 
+## API
+
+For your own scripts and tools: look up a domain's latest result, scan a domain now, and list everything Web Stack Atlas recognises. The full reference, with examples, is at **https://www.webstackatlas.com/api/docs** (the OpenAPI file: https://www.webstackatlas.com/api/v1/openapi.json).
+
+**Your key.** On the *API* tab, name a key after where it's used (*CRM sync*), choose 30 days, 90 days or a year, and *Create key*. Copy it at once: it's shown only this one time (only a fingerprint of it is stored). Everyone signed in can have 10 keys. *Revoke* stops a key at once. SuperAdmins also see everyone's keys under *Everyone's keys* and can revoke them, e.g. when someone leaves. A key can see what its owner can see on the page; it stops working when it expires, is revoked, or when its owner was let in by the *Access* list and the entry is removed.
+
+**Calls.** Send the key in the `Authorization` header, never in an address:
+
+```
+curl -H "Authorization: Bearer $WSA_KEY" https://www.webstackatlas.com/api/v1/domains/example.ch
+curl -X POST -H "Authorization: Bearer $WSA_KEY" -H "Content-Type: application/json" -d '{"domain": "example.ch"}' https://www.webstackatlas.com/api/v1/scans
+curl -H "Authorization: Bearer $WSA_KEY" https://www.webstackatlas.com/api/v1/technologies
+```
+
+- `GET /api/v1/domains/{domain}`: the latest stored result: systems (with category, whether context only, Supertext's plugin and its page, and the evidence in sentences), languages, title, final address, the company from the commercial register (Switzerland and Liechtenstein), the web agency and the lead score. `404 not_scanned` for a domain never scanned.
+- `POST /api/v1/scans` with `{"domain": "example.ch"}`: scans it now and answers the same, plus `stored`. Domains on the lists are stored (with company data), like *Scan now*; others are answered, not stored.
+- `GET /api/v1/technologies`: everything recognised, with category, plugin and signals.
+
+Per key and hour: 1,000 calls, of which 60 scans (Railway settings `API_REQUESTS_PER_HOUR`, `API_SCANS_PER_HOUR`). Three domains are scanned at a time across the service. A call with a key in the address (`?key=`, `?api_key=`, `?token=`, …) is refused: revoke that key, addresses end up in logs.
+
 ## Access
 
-Who can sign in with a Supertext account: always the roles `Administrator` and `SuperAdmin` and the addresses set on Railway (`OIDC_ALLOWED_EMAILS`), plus the addresses and `@domains` on the *Access* tab. Everyone signed in looks at results, domains and activity and downloads CSVs. Only **SuperAdmins** (Person Service role `SuperAdmin`) start and manage runs, update and upload lists, and see and change the *Access* list. People on the list sign in with their own Supertext account as usual; removing their entry signs them out at their next click.
+Who can sign in with a Supertext account: always the roles `Administrator` and `SuperAdmin` and the addresses set on Railway (`OIDC_ALLOWED_EMAILS`), plus the addresses and `@domains` on the *Access* tab. Everyone signed in looks at results, domains and activity, downloads CSVs and creates their own API keys. Only **SuperAdmins** (Person Service role `SuperAdmin`) start and manage runs, update and upload lists, and see and change the *Access* list. People on the list sign in with their own Supertext account as usual; removing their entry signs them out at their next click.
 
 **Requests** at the top of the *Access* tab come from the public page's *Request access* form, newest first, with name, company, address, note and when they asked. *Approve* puts the address on the list (they can sign in with a Supertext account for that address); *Reject* removes the request without telling them. Open requests are kept for 90 days. The card also says whether new requests are e-mailed. The e-mail links straight to this tab (`#access`).

@@ -16,14 +16,14 @@ import { csvCell } from '../src/scan/csv.js';
 import { normalizeDomain, scanDomain } from '../src/scan/detect.js';
 import type { Dns } from '../src/scan/dns.js';
 import { Runner } from '../src/scan/runner.js';
-import { CATEGORY, Evidence, HubSpot, matchPage, type Page } from '../src/scan/fingerprints.js';
+import { CATEGORY, CONTEXT_TOOLS, Evidence, HubSpot, matchCname, matchPage, type Page } from '../src/scan/fingerprints.js';
 import { guardedLookup, isPrivateAddress, siteFetcher, type SiteFetcher } from '../src/scan/http.js';
 import { createWebStackAtlas } from '../src/scan/index.js';
 import { MemoryScanStore, PostgresScanStore, type DomainQuery, type Job, type ScanStore } from '../src/scan/store.js';
 import { emptyRow } from '../src/scan/detect.js';
 import { TooSlow, withinTime } from '../src/scan/guard.js';
 import { SORTS, type SortKey } from '../src/scan/sort.js';
-import { PluginCatalog, SNAPSHOT, parseIntegrationsPage } from '../src/scan/plugins.js';
+import { PluginCatalog, SNAPSHOT, parseIntegrationsPage, readIntegrationsPage } from '../src/scan/plugins.js';
 import { uploadColumns } from '../src/scan/sources.js';
 import { pickKnownSubdomains } from '../src/scan/detect.js';
 import { ensureDatabase } from '../src/store/database.js';
@@ -57,11 +57,55 @@ describe('fingerprints', () => {
     expect(CATEGORY.get('kentico')).toBe('cms');
   });
 
+  it('recognises Webflow by its tag, attributes, assets and CNAME (as on webflow.com and in its help)', () => {
+    const tools = (html: string) => { const ev = new Evidence(); matchPage(page(html), ev); return ev.tools; };
+    expect(tools('<html data-wf-domain="x.com" data-wf-page="686294e363eb7e215bd2334b" data-wf-site="686294e263eb7e215bd232f7" lang="en"><head><meta content="Webflow" name="generator"/>')).toEqual(['webflow']);
+    expect(tools('<link href="https://cdn.prod.website-files.com/686294e263eb7e215bd232f7/css/site.css" rel="stylesheet">')).toEqual(['webflow']);
+    expect(tools('<div data-wf-page="x">')).toEqual([]); // only on <html>
+    for (const target of ['cdn.webflow.com', 'proxy-ssl.webflow.com']) {
+      const ev = new Evidence();
+      matchCname(target, 'www', ev, 'example.ch');
+      expect(ev.tools).toEqual(['webflow']);
+    }
+    expect(CATEGORY.get('webflow')).toBe('cms');
+    expect(CONTEXT_TOOLS.has('webflow')).toBe(false);
+  });
+
+  it('recognises front-end frameworks and web servers, context only', () => {
+    const tools = (html: string, extra: Partial<Page> = {}) => { const ev = new Evidence(); matchPage(page(html, extra), ev); return ev.tools; };
+    expect(tools('<div data-reactroot="">x</div>')).toEqual(['react']);
+    expect(tools('<script>(self.__next_f=self.__next_f||[]).push([0])</script>')).toEqual(['react']);
+    expect(tools('<div data-v-7ba5bd90 class="card">')).toEqual(['vuejs']);
+    expect(tools('<div id="app" data-server-rendered="true">')).toEqual(['vuejs']);
+    expect(tools('<app-root ng-version="19.2.1">')).toEqual(['angular']);
+    expect(tools('<html ng-app="docsApp" ng-strict-di>')).toEqual(['angularjs']);
+    expect(tools('<p class="intro svelte-1ux0rz8">')).toEqual(['svelte']);
+    expect(tools('<body data-sveltekit-preload-data="hover"><script>__sveltekit_1x2y = {}</script>')).toEqual(['svelte', 'sveltekit']);
+    expect(tools('<script>window.__reactRouterContext = {}</script>')).toEqual(['react', 'remix']);
+    expect(tools('<div x-data="{ open: false }">')).toEqual(['alpinejs']);
+    expect(tools('<button hx-post="/clicked">')).toEqual(['htmx']);
+    // Not frameworks: a library class name, the word "ng-app" in text.
+    expect(tools('<link class="svelte-select"><p>Our ng-app guide</p>')).toEqual([]);
+    expect(tools('', { headers: { server: 'nginx/1.31.8' } })).toEqual(['nginx']);
+    expect(tools('', { headers: { server: 'Apache/2.4.62 (Debian)' } })).toEqual(['apache']);
+    expect(tools('', { headers: { server: 'Apache-Coyote/1.1' } })).toEqual([]); // Tomcat
+    expect(tools('', { headers: { server: 'Microsoft-IIS/10.0' } })).toEqual(['iis']);
+    expect(tools('', { headers: { server: 'LiteSpeed' } })).toEqual(['litespeed']);
+    expect(tools('', { headers: { server: 'Caddy' } })).toEqual(['caddy']);
+    expect(tools('', { headers: { server: 'openresty/1.27.1.2' } })).toEqual(['openresty']);
+    expect(tools('', { headers: { server: 'Kestrel' } })).toEqual(['kestrel']);
+    expect(tools('', { headers: { 'x-powered-by': 'Express' } })).toEqual(['express']);
+    expect(tools('', { headers: { server: 'cloudflare' } })).toEqual([]);
+    for (const id of ['react', 'vuejs', 'angular', 'nginx', 'apache', 'express']) expect(CONTEXT_TOOLS.has(id)).toBe(true);
+    expect(CATEGORY.get('react')).toBe('frontend');
+    expect(CATEGORY.get('nginx')).toBe('server');
+  });
+
   it('recognises site generators and frameworks (tags and markers as on their own sites)', () => {
     const tools = (html: string, extra: Partial<Page> = {}) => { const ev = new Evidence(); matchPage(page(html, extra), ev); return ev.tools; };
     expect(tools('<meta name=generator content="Hugo 0.169.0">')).toEqual(['hugo']);
     expect(tools('<meta name="generator" content="Jekyll v4.4.1" />')).toEqual(['jekyll']);
-    expect(tools('<meta name="generator" content="Gatsby 4.24.6"/><div id="___gatsby"></div>')).toEqual(['gatsby']);
+    expect(tools('<meta name="generator" content="Gatsby 4.24.6"/><div id="___gatsby"></div>')).toEqual(['gatsby', 'react']);
     expect(tools('<script type="module" src="/_astro/page.B1x2.js"></script>')).toEqual(['astro']);
     expect(tools('<meta name="generator" content="Eleventy (Build Awesome) v4.0.0" />')).toEqual(['eleventy']);
     expect(tools('<meta name="generator" content="Docusaurus v4.0.0">')).toEqual(['docusaurus']);
@@ -795,11 +839,22 @@ describe('Supertext plugin filter', () => {
   it('reads live, planned and requested integrations from the integrations page', () => {
     const m = parseIntegrationsPage(page(tile('typo3', 'tile integration') + tile('sanity', 'tile integration planned') + tile('notion', 'chip request')));
     expect([...m]).toEqual([['typo3', 'live'], ['sanity', 'planned'], ['notion', 'request']]);
-    // "WordPress (Polylang)" is published as /integrations/wordpress: the Polylang plugin, not plain WordPress.
-    const wp = parseIntegrationsPage(page(tile('wordpress', 'tile integration') + tile('wordpress-wpml', 'tile integration')));
-    expect([...wp]).toEqual([['wordpress-polylang', 'live'], ['wordpress-wpml', 'live']]);
+    // A plain "wordpress" tile is WordPress, no longer read as Polylang (that tile moved to wordpress-polylang).
+    expect([...parseIntegrationsPage(page(tile('wordpress', 'tile integration')))]).toEqual([['wordpress', 'live']]);
     expect(SNAPSHOT.get('wordpress')).toBeUndefined();
     expect(SNAPSHOT.get('wordpress-polylang')).toBe('live');
+  });
+
+  it('reads the integrations page as it looks since December 2026 (cards and the search list)', () => {
+    const card = (slug: string, name: string, note = '') =>
+      `<article class="app-card" data-search="${name.toLowerCase()} cms"><span class="mark" aria-hidden="true"><svg></svg></span>` +
+      `<div><h3><a href="/en/integrations/${slug}">${name}</a></h3><p>Translates pages</p></div>${note ? `<span class="app-card-note">${note}</span>` : ''}</article>`;
+    // The search box's list sits in the page's script data, with escaped quotes.
+    const known = String.raw`<script>self.__next_f.push([1,"{"known":[["Contentful","roadmap","contentful"],["Notion","request","notion"],["TYPO3","roadmap","typo3"]]}"])</script>`;
+    const html = page(card('typo3', 'TYPO3') + card('webflow', 'Webflow', 'In development') + card('xperience-by-kentico', 'Xperience by Kentico') + card('typo3', 'TYPO3') + known);
+    const { status, slugs } = readIntegrationsPage(html);
+    expect([...status]).toEqual([['typo3', 'live'], ['webflow', 'planned'], ['kentico', 'live'], ['contentful', 'planned'], ['notion', 'request']]);
+    expect(slugs.get('kentico')).toBe('xperience-by-kentico');
   });
 
   it('refreshes from the page, keeps the list when the page fails or looks wrong', async () => {
@@ -826,10 +881,10 @@ describe('Supertext plugin filter', () => {
     const catalog = new PluginCatalog('https://integrations.supertext.com/en/integrations', (async () => new Response('')) as unknown as typeof fetch);
     expect(catalog.link('strapi')).toBe('https://integrations.supertext.com/en/integrations/strapi'); // snapshot: the id
     expect(catalog.link('notion')).toBeNull(); // no plugin
-    const html = page(many + tile('wordpress', 'tile integration') + tile('sanity', 'tile integration planned') + tile('notion', 'chip request'));
+    const html = page(many + tile('xperience-by-kentico', 'tile integration') + tile('sanity', 'tile integration planned') + tile('notion', 'chip request'));
     const read = new PluginCatalog('https://integrations.supertext.com/en/integrations', (async () => new Response(html)) as unknown as typeof fetch);
     expect(await read.refresh()).toBe(true);
-    expect(read.link('wordpress-polylang')).toBe('https://integrations.supertext.com/en/integrations/wordpress');
+    expect(read.link('kentico')).toBe('https://integrations.supertext.com/en/integrations/xperience-by-kentico');
     expect(read.link('sanity')).toBe('https://integrations.supertext.com/en/integrations/sanity');
     expect(read.link('notion')).toBeNull();
   });

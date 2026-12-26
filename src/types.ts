@@ -31,6 +31,8 @@ export interface Tool {
   ui(ctx: ToolContext): Hono;
   /** The public page's API, mounted at /public/api (see scan/public.ts). */
   public(ctx: ToolContext): Hono;
+  /** The API for scripts, mounted at /api/v1 behind an API key (see scan/api.ts and app.ts). */
+  keyApi(ctx: ToolContext): Hono;
   /** Background work after start-up. Never throws. */
   start?(ctx: ToolContext): Promise<void>;
 }

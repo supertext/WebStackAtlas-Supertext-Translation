@@ -4,7 +4,7 @@
  * - planned: in development or planned next ("tile integration planned")
  * - request: on the roadmap, can be requested ("chip request")
  * Read from the integrations page at start-up and once a day; until then, and when the page
- * can't be read, the snapshot below (12 November 2026) applies.
+ * can't be read, the snapshot below (26 December 2026) applies.
  */
 export type PluginStatus = 'live' | 'planned' | 'request';
 
@@ -14,10 +14,12 @@ export const INTEGRATIONS_PAGE = 'https://integrations.supertext.com/en/integrat
 const SNAPSHOT_LIVE = [
   'adobe-experience-manager', 'apostrophecms', 'contao', 'craft-cms', 'directus', 'django-cms', 'drupal', 'ghost', 'grav', 'hubspot',
   'joomla', 'magnolia', 'neos', 'orchard-core', 'payload-cms', 'silverstripe', 'strapi', 'typo3', 'umbraco', 'wagtail',
-  'wordpress-polylang', 'wordpress-wpml', 'akeneo-pim', 'atropim', 'pimcore', 'magento', 'prestashop', 'shopify', 'wix', 'mailchimp', 'adobe-indesign',
-  'adobe-illustrator', 'coreldraw', 'claude-chatgpt-and-copilot',
+  'wordpress-polylang', 'wordpress-wpml', 'kentico', 'akeneo-pim', 'atropim', 'pimcore', 'magento', 'prestashop', 'shopify', 'adobe-indesign',
+  'adobe-illustrator', 'coreldraw', 'microsoft-365', 'claude-chatgpt-and-copilot',
 ];
-const SNAPSHOT_PLANNED = ['contentful', 'sanity', 'sitecore', 'figma', 'atlassian-confluence', 'madcap-flare', 'zendesk', 'github', 'n8n'];
+const SNAPSHOT_PLANNED = [
+  'drupal-v2', 'webflow', 'wix', 'mailchimp', 'contentful', 'sanity', 'sitecore', 'figma', 'atlassian-confluence', 'madcap-flare', 'zendesk', 'github', 'n8n',
+];
 
 export const SNAPSHOT: ReadonlyMap<string, PluginStatus> = new Map([
   ...SNAPSHOT_LIVE.map((id) => [id, 'live'] as const),
@@ -25,34 +27,63 @@ export const SNAPSHOT: ReadonlyMap<string, PluginStatus> = new Map([
 ]);
 
 /**
- * Tiles whose address isn't the integration's id. The site makes the address from the title without
- * the part in brackets, so "WordPress (Polylang)" is /integrations/wordpress: that's the plugin for
- * Polylang (github.com/Supertext/Wordpress-Polylang-Supertext-Translation), not for every WordPress
- * site. "WordPress (WPML)" has its own address, wordpress-wpml. The Polylang tile moves to
- * /integrations/wordpress-polylang (November 2026), which needs no entry; drop "wordpress" here once
- * the old address is gone, so a future plain-WordPress tile isn't read as Polylang.
+ * Tiles whose address isn't the integration's id. "WordPress (Polylang)" used to live at /integrations/wordpress
+ * (the Polylang plugin, github.com/Supertext/Wordpress-Polylang-Supertext-Translation, not every WordPress site);
+ * since November 2026 it is /integrations/wordpress-polylang and /integrations/wordpress answers 404 (checked
+ * 26 December 2026), so a plain "wordpress" tile is no longer read as Polylang.
  */
 const PAGE_SLUGS: Record<string, string> = {
-  wordpress: 'wordpress-polylang',
   'wordpress-polylang-supertext-translation': 'wordpress-polylang',
+  // The plugin is for Xperience by Kentico; the scanner has one id for Kentico (Xperience 13 and Xperience by Kentico).
+  'xperience-by-kentico': 'kentico',
 };
+
+const RANK: Record<PluginStatus, number> = { live: 3, planned: 2, request: 1 };
 
 /** The tiles and chips of the integrations page: integration id → status. Empty when the page looks different. */
 export function parseIntegrationsPage(html: string): Map<string, PluginStatus> {
   return readIntegrationsPage(html).status;
 }
 
-/** The same, plus each tile's own address on the page (id → the slug in /en/integrations/<slug>). */
+/**
+ * The same, plus each tile's own address on the page (id → the slug in /en/integrations/<slug>).
+ *
+ * Two layouts are read:
+ * - since December 2026: each plugin is an `<article class="app-card">` whose `<h3><a href="/en/integrations/<slug>">`
+ *   names it; a card with an "In development" note (`app-card-note`) is planned, any other card is live. The
+ *   search box's data lists the rest as `["Contentful","roadmap","contentful"]` (roadmap = planned) or
+ *   `[…,"request",…]` (can be requested).
+ * - before: `<a class="tile integration [planned]">` and `<a class="chip request">` links.
+ * When an id appears more than once, the best status wins (a live card beats a roadmap entry).
+ */
 export function readIntegrationsPage(html: string): { status: Map<string, PluginStatus>; slugs: Map<string, string> } {
   const status = new Map<string, PluginStatus>();
   const slugs = new Map<string, string>();
+  const put = (slug: string, s: PluginStatus) => {
+    const id = PAGE_SLUGS[slug] ?? slug;
+    const cur = status.get(id);
+    if (cur && RANK[cur] >= RANK[s]) return;
+    status.set(id, s);
+    slugs.set(id, slug);
+  };
+  // Current layout: cards. The card's text up to its end is short; bounded so the pattern stays linear.
+  for (const m of html.matchAll(/<article class="app-card[^"]{0,40}"[^>]{0,8000}>/g)) {
+    const end = html.indexOf('</article>', m.index);
+    const card = html.slice(m.index, end < 0 ? m.index + 20_000 : Math.min(end, m.index + 20_000));
+    const h = /<h3><a href="\/[a-z]{2}\/integrations\/([a-z0-9-]{1,80})"/.exec(card);
+    if (!h) continue;
+    const note = /class="app-card-note">([^<]{0,80})</.exec(card)?.[1] ?? '';
+    put(h[1], /development|planned|coming/i.test(note) ? 'planned' : 'live');
+  }
+  // Current layout: the search box's list (inside the page's script data, so the quotes are escaped).
+  for (const m of html.matchAll(/\[\\?"[^"\\]{1,80}\\?",\\?"(roadmap|request)\\?",\\?"([a-z0-9-]{1,80})\\?"\]/g)) {
+    put(m[2], m[1] === 'roadmap' ? 'planned' : 'request');
+  }
+  // Earlier layout: classed links.
   for (const m of html.matchAll(/<a\b([^>]*)\bhref="\/[a-z]{2}\/integrations\/([a-z0-9-]+)"([^>]*)>/g)) {
     const cls = /class="([^"]*)"/.exec(`${m[1]} ${m[3]}`)?.[1].split(/\s+/) ?? [];
-    const id = PAGE_SLUGS[m[2]] ?? m[2];
-    if (cls.includes('chip') && cls.includes('request')) status.set(id, 'request');
-    else if (cls.includes('integration')) status.set(id, cls.includes('planned') ? 'planned' : 'live');
-    else continue;
-    slugs.set(id, m[2]);
+    if (cls.includes('chip') && cls.includes('request')) put(m[2], 'request');
+    else if (cls.includes('integration')) put(m[2], cls.includes('planned') ? 'planned' : 'live');
   }
   return { status, slugs };
 }

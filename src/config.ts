@@ -115,6 +115,8 @@ export interface Config {
   publicScansPerHourTotal: number;
   /** Supertext sign-in; null when not set up (the server then refuses to start, see server.ts). */
   oidc: OidcSettings | null;
+  /** The API (/api/v1): calls and scans per key and hour. */
+  api: { requestsPerHour: number; scansPerHour: number };
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -139,6 +141,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     mail,
     publicScansPerHour: clamp(Number(env.PUBLIC_SCANS_PER_HOUR || 5), 0, 1000),
     publicScansPerHourTotal: clamp(Number(env.PUBLIC_SCANS_PER_HOUR_TOTAL || 60), 0, 10_000),
+    api: {
+      requestsPerHour: clamp(Number(env.API_REQUESTS_PER_HOUR || 1000), 1, 100_000),
+      scansPerHour: clamp(Number(env.API_SCANS_PER_HOUR || 60), 0, 10_000),
+    },
     databaseUrl: env.DATABASE_URL ?? '',
     importFromDatabaseUrl: env.IMPORT_FROM_DATABASE_URL ?? '',
     dbVolumeMb: clamp(Number(env.DB_VOLUME_MB ?? 5000), 0, 10_000_000),

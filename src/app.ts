@@ -5,7 +5,10 @@ import { authRoutes } from './auth/routes.js';
 import type { SessionUser } from './auth/session.js';
 import type { Config } from './config.js';
 import { ToolError } from './errors.js';
+import { API_DOCS_HTML, openApi } from './apidocs.js';
+import { ApiKeyError, ApiKeys, KEY_DAYS } from './keys.js';
 import { landingRoutes } from './landing.js';
+import { CSP } from './scan/ui.js';
 import { sendgridMailer, type Mailer } from './mail.js';
 import { AccessRequests } from './requests.js';
 import { webStackAtlas } from './scan/index.js';
@@ -33,14 +36,16 @@ export interface AppOptions {
   requests?: AccessRequests;
   /** E-mail for access requests (default: from the settings, none without them). */
   mailer?: Mailer | null;
+  /** API keys (default: in memory). */
+  keys?: ApiKeys;
   /** Request log lines (method, path without query, status, ms). Off in tests. */
   log?: (line: string) => void;
 }
 
 /**
  * The service: /health (public), /auth/* (Supertext sign-in), the page at /ui/web-stack-atlas and its
- * data at /ui/web-stack-atlas/api/* (session cookie + X-Web-Stack-Atlas-UI header, own origin only).
- * There is no token API: everything goes through a signed-in person.
+ * data at /ui/web-stack-atlas/api/* (session cookie + X-Web-Stack-Atlas-UI header, own origin only),
+ * and the API for scripts at /api/v1/* (a person's API key as bearer token; docs at /api/docs).
  */
 export function createApp(options: AppOptions) {
   const { config } = options;
@@ -54,6 +59,7 @@ export function createApp(options: AppOptions) {
     mailer: options.mailer !== undefined ? options.mailer : sendgridMailer(config, options.fetch ?? fetch),
   };
   const access = options.access ?? new AccessList();
+  const keys = options.keys ?? new ApiKeys();
   const app = new Hono();
 
   // Only method, path and status: never the query, headers (cookies) or bodies.
@@ -186,6 +192,78 @@ export function createApp(options: AppOptions) {
     return accessList(c);
   });
 
+  // API keys: everyone signed in manages their own (the API tab); SuperAdmins also see and revoke everyone's.
+  // A new key is in the answer once; the activity log names the key and its owner, never the key itself.
+  const keyRoutes = new Hono();
+  const signedIn = (c: Context) => c.get('uiUser' as never) as SessionUser;
+  const keyList = (c: Context, extra: Record<string, unknown> = {}) => {
+    const u = signedIn(c);
+    return c.json({ keys: keys.list(u.sub), ...(u.superAdmin ? { all: keys.list() } : {}), days: KEY_DAYS, ...extra });
+  };
+  const keyBody = async (c: Context): Promise<Record<string, unknown>> => {
+    const raw = await c.req.text();
+    try {
+      const v = raw.length <= 2000 ? (JSON.parse(raw) as unknown) : null;
+      if (v && typeof v === 'object' && !Array.isArray(v)) return v as Record<string, unknown>;
+    } catch {
+      /* below */
+    }
+    throw new ToolError(400, 'bad_request', 'Send JSON: {"name": "CRM sync", "days": 90}.');
+  };
+  keyRoutes.get('/', (c) => keyList(c));
+  keyRoutes.post('/', async (c) => {
+    const u = signedIn(c);
+    const b = await keyBody(c);
+    try {
+      const { key, info } = await keys.create({ name: b.name, days: b.days }, { sub: u.sub, name: u.name ?? null, email: u.email ?? null, access: u.access === 'listed' ? 'listed' : 'admin' });
+      ctx.activity.info('service', `${u.name ?? 'Someone'} created the API key “${info.name}” (${info.prefix}…, until ${info.expiresAt.slice(0, 10)}).`);
+      return keyList(c, { key, created: info });
+    } catch (e) {
+      if (e instanceof ApiKeyError) throw new ToolError(400, e.code, e.message);
+      throw e;
+    }
+  });
+  keyRoutes.post('/revoke', async (c) => {
+    const u = signedIn(c);
+    const id = (await keyBody(c)).id;
+    const k = typeof id === 'string' ? keys.get(id) : null;
+    if (!k || (k.owner.sub !== u.sub && !u.superAdmin)) throw new ToolError(404, 'not_found', 'That key doesn’t exist (any more).');
+    await keys.revoke(k.id);
+    const whose = k.owner.sub === u.sub ? 'their' : `${k.owner.name ?? 'someone'}’s`;
+    ctx.activity.info('service', `${u.name ?? 'Someone'} revoked ${whose} API key “${k.name}” (${k.prefix}…).`);
+    return keyList(c);
+  });
+
+  // The API for scripts: documentation (public) and /api/v1 behind a key.
+  const docHeaders = { 'Content-Security-Policy': CSP, 'Referrer-Policy': 'same-origin', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-cache' };
+  app.get('/api', (c) => c.redirect('/api/docs', 302));
+  app.get('/api/docs', (c) => c.body(API_DOCS_HTML, 200, { ...docHeaders, 'Content-Type': 'text/html; charset=utf-8' }));
+  app.get('/api/v1/openapi.json', (c) => c.json(openApi(config.publicUrl), 200, { ...docHeaders, 'Access-Control-Allow-Origin': '*' }));
+  app.use('/api/v1/*', async (c, next) => {
+    c.header('Cache-Control', 'no-store');
+    // A key in the address ends up in logs and browser histories: refuse it, whatever else is sent.
+    const query = new URL(c.req.url).searchParams;
+    if (['key', 'api_key', 'apikey', 'api-key', 'token', 'access_token', 'auth', 'authorization'].some((p) => query.has(p))) {
+      throw new ToolError(400, 'key_in_url', 'Send the key in the Authorization header, never in the address. Revoke this key on the API tab and create a new one.');
+    }
+    const header = c.req.header('authorization') ?? '';
+    const m = /^Bearer\s+(\S+)$/i.exec(header);
+    if (!m) {
+      c.header('WWW-Authenticate', 'Bearer realm="Web Stack Atlas"');
+      throw new ToolError(401, 'no_key', 'Send your API key: Authorization: Bearer wsa_… (create one on the API tab of the staff page).');
+    }
+    const key = keys.find(m[1]);
+    // Someone let in by the access list: their keys end with their entry, like their sessions.
+    if (!key || (key.owner.access === 'listed' && !access.allows(key.owner.email))) {
+      c.header('WWW-Authenticate', 'Bearer realm="Web Stack Atlas", error="invalid_token"');
+      throw new ToolError(401, 'bad_key', 'This API key is unknown, revoked or expired.');
+    }
+    keys.touch(key.id);
+    c.set('apiKey' as never, key as never);
+    await next();
+  });
+  app.route('/api/v1', scan.keyApi(ctx));
+
   // Supertext sign-in (OIDC, Person Service).
   const auth = authRoutes({ config, fetch: ctx.fetch, defaultNext: PAGE, access });
   app.route('/auth', auth.routes);
@@ -193,6 +271,7 @@ export function createApp(options: AppOptions) {
   app.use(`${PAGE}/api/*`, auth.requireUiSession);
   app.get(`${PAGE}/api/activity`, activity);
   app.route(`${PAGE}/api/access`, accessRoutes);
+  app.route(`${PAGE}/api/keys`, keyRoutes);
   app.route(`${PAGE}/api`, scan.api(ctx));
   app.route(PAGE, scan.ui(ctx));
 

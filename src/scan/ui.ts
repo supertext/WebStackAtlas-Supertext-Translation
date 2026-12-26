@@ -48,6 +48,7 @@ const HTML = `<!doctype html>
       <a class="tab" href="#agencies" data-view="agencies">Agencies</a>
       <a class="tab" href="#reports" data-view="reports">Reports</a>
       <a class="tab" href="#activity" data-view="activity">Activity<span id="act-badge" class="badge" hidden></span></a>
+      <a class="tab" href="#api" data-view="api">API</a>
       <a class="tab" href="#access" data-view="access" id="tab-access" hidden>Access</a>
       <button type="button" id="how-open" class="tab tab-btn">How it works</button>
     </nav>
@@ -61,6 +62,7 @@ const HTML = `<!doctype html>
             <a href="#agencies" data-view="agencies">Agencies</a>
             <a href="#reports" data-view="reports">Reports</a>
             <a href="#activity" data-view="activity">Activity<span id="menu-act-badge" class="badge" hidden></span></a>
+            <a href="#api" data-view="api">API</a>
             <a href="#access" data-view="access" id="menu-access" hidden>Access</a>
             <button type="button" id="menu-how">How it works</button>
           </nav>
@@ -557,6 +559,45 @@ const HTML = `<!doctype html>
   </section>
 </main>
 
+<main id="api-view" hidden>
+  <aside class="rail">
+    <section class="card pad" aria-labelledby="api-about-h">
+      <h2 id="api-about-h">The API</h2>
+      <p class="sub-h">Look up a domain’s stored result, scan a domain now and list what Web Stack Atlas detects, from your own scripts and tools. Send the key in the <code>Authorization</code> header: <code>Bearer wsa_…</code>.</p>
+      <p class="api-links"><a href="/api/docs" target="_blank" rel="noopener">API documentation</a> · <a href="/api/v1/openapi.json" target="_blank" rel="noopener">OpenAPI file</a></p>
+      <p class="hint">A key can see what you can see here, and it stops working when it expires or is revoked. Keep it like a password: never in an address, a chat or a repository.</p>
+    </section>
+  </aside>
+  <section class="main">
+    <section class="card pad" aria-labelledby="keys-h">
+      <h2 id="keys-h">Your API keys</h2>
+      <p class="sub-h">Name a key after where it’s used, so you know which one to revoke later.</p>
+      <form id="key-form" class="acc-form key-form">
+        <label class="sr-only" for="key-name">Name of the key</label>
+        <input id="key-name" class="field" type="text" autocomplete="off" spellcheck="false" maxlength="80" placeholder="Name, e.g. CRM sync" required>
+        <label class="sr-only" for="key-days">Valid for</label>
+        <select id="key-days" class="field key-days">
+          <option value="30">30 days</option>
+          <option value="90" selected>90 days</option>
+          <option value="365">1 year</option>
+        </select>
+        <button type="submit" class="btn btn-primary">Create key</button>
+      </form>
+      <div id="key-new" class="key-new" hidden>
+        <p><strong>Copy your new key now.</strong> It won’t be shown again.</p>
+        <div class="key-copy"><code id="key-value"></code><button type="button" id="key-copy" class="btn btn-sm">Copy</button></div>
+      </div>
+      <p id="key-error" class="error" role="alert"></p>
+      <ul id="key-list" class="lists"></ul>
+    </section>
+    <section class="card pad" id="keys-all-card" aria-labelledby="keys-all-h" hidden>
+      <h2 id="keys-all-h">Everyone’s keys</h2>
+      <p class="sub-h">As a SuperAdmin you can revoke anyone’s key, e.g. when someone leaves Supertext.</p>
+      <ul id="key-all" class="lists"></ul>
+    </section>
+  </section>
+</main>
+
 <main id="access-view" hidden>
   <aside class="rail">
     <section class="card pad" aria-labelledby="acc-always-h">
@@ -604,7 +645,7 @@ const HTML = `<!doctype html>
     </ul>
     <h3>How sure is it?</h3>
     <p>A generator tag, a header, a DKIM key or a CNAME is definite. A single file path in the HTML is strong. An SPF entry can be left over from earlier use, and a certificate name can belong to the parent group. Tap or click a tool in the results to see what exactly was found, e.g. “support.acme.ch points to acme.zendesk.com (DNS CNAME)” or “The subdomain cms.acme.ch exists and its page https://cms.acme.ch/admin shows &lt;title&gt;Strapi Admin&lt;/title&gt;”. The CSV has the same sentences in <code>details</code>, and short labels in <code>evidence</code>.</p>
-    <p>Microsoft 365, Google Workspace, Atlassian Cloud and Salesforce are on a large share of all domains. They’re shown as context and only make a site a result when you select them under <em>Keep sites with</em>. The Adobe record (InDesign, Illustrator) is context too. Desktop tools (Trados, MultiTerm, CorelDRAW), terminology servers, most AI models and internal systems leave no trace on a website and aren’t scanned.</p>
+    <p>Microsoft 365, Google Workspace, Atlassian Cloud and Salesforce are on a large share of all domains. They’re shown as context and only make a site a result when you select them under <em>Keep sites with</em>. The Adobe record (InDesign, Illustrator) is context too, and so are front-end frameworks (React, Vue.js, Angular, Svelte, …, from markers in the page the server sends) and web servers (nginx, Apache, IIS, LiteSpeed, Caddy, …, from the <code>Server</code> header; behind a CDN like Cloudflare the header names the CDN, so no server is shown). Desktop tools (Trados, MultiTerm, CorelDRAW), terminology servers, most AI models and internal systems leave no trace on a website and aren’t scanned.</p>
     <h3>Per integration</h3>
     <label for="how-filter" class="sr-only">Find an integration</label>
     <input id="how-filter" class="field" type="search" placeholder="Find an integration" autocomplete="off">
@@ -1116,6 +1157,8 @@ dialog#how::backdrop { background: rgba(20, 20, 19, .5); }
 .tab { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; color: #FFFFFF; font-size: 15px; text-decoration: none; }
 .tab:hover { color: #78FFAF; }
 .tab[aria-current="page"] { color: #78FFAF; }
+/* Eight tabs: a little tighter until the window is wide, so the account button stays on the row. */
+@media (max-width: 1400px) { .tabs { gap: 16px; } .tab { font-size: 14px; } }
 .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #DA291C; color: #FFFFFF; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
 
 /* The service isn't answering */
@@ -1139,6 +1182,12 @@ dialog#how::backdrop { background: rgba(20, 20, 19, .5); }
 .d-search { flex: 0 1 220px; min-width: 0; }
 .d-search .field { min-height: 38px; }
 .acc-form { display: flex; gap: 10px; margin-top: 18px; }
+.key-form .key-days { flex: 0 0 9.5rem; width: 9.5rem; }
+.key-new { margin-top: 16px; padding: 14px 16px; border-radius: 10px; background: var(--chip); }
+.key-new p { margin: 0 0 8px; }
+.key-copy { display: flex; gap: 10px; align-items: center; }
+.key-copy code { flex: 1 1 auto; min-width: 0; padding: 8px 10px; background: var(--card); user-select: all; }
+.api-links { margin: 12px 0; }
 .acc-form .field { flex: 1 1 auto; min-width: 0; }
 .acc-form .btn { flex: 0 0 auto; width: auto; padding-left: 28px; padding-right: 28px; }
 .req-actions { display: flex; gap: 8px; flex: 0 0 auto; }
@@ -1468,7 +1517,7 @@ const JS = `'use strict';
   /** The categories, named and ordered as on integrations.supertext.com. */
   const CAT_ORDER = [['cms', 'CMS'], ['ssg', 'Site generators and frameworks'], ['translation', 'Translation tools (competitors)'], ['pim', 'PIM'], ['ecommerce', 'E-commerce'], ['email', 'Email marketing'], ['design', 'Design files'],
     ['docs', 'Documentation and office'], ['support', 'Customer support'], ['collaboration', 'Project management and collaboration'],
-    ['developer', 'Developer tools'], ['automation', 'Automation'], ['data', 'Reporting'], ['ai', 'AI assistants'], ['marketing', 'Marketing'], ['workplace', 'Workplace']];
+    ['developer', 'Developer tools'], ['automation', 'Automation'], ['data', 'Reporting'], ['ai', 'AI assistants'], ['marketing', 'Marketing'], ['workplace', 'Workplace'], ['frontend', 'Front-end frameworks'], ['server', 'Web servers']];
   /** The category chosen above the integrations ('' = all): narrows the tally, the table and the download. */
   let catFilter = '';
   /** The ticked languages of a language picker (none: every language). */
@@ -1612,6 +1661,7 @@ const JS = `'use strict';
     $('tabs').hidden = true;
     $('activity-view').hidden = true;
     $('access-view').hidden = true;
+    $('api-view').hidden = true;
     $('domains-view').hidden = true;
     $('signin').hidden = false;
     $('signin-error').textContent = message || '';
@@ -1646,7 +1696,7 @@ const JS = `'use strict';
   function buildHow() {
     const box = $('how-tools');
     box.replaceChildren();
-    const cats = { cms: 'CMS', ssg: 'Site generators and frameworks', ecommerce: 'E-commerce', pim: 'PIM', email: 'Email', marketing: 'Marketing', support: 'Help desk and docs', docs: 'Documentation and office', design: 'Design', collaboration: 'Collaboration', developer: 'Developer tools', data: 'Data and BI', ai: 'AI', automation: 'Automation', workplace: 'Workplace (context)' };
+    const cats = { cms: 'CMS', ssg: 'Site generators and frameworks', ecommerce: 'E-commerce', pim: 'PIM', email: 'Email', marketing: 'Marketing', support: 'Help desk and docs', docs: 'Documentation and office', design: 'Design', collaboration: 'Collaboration', developer: 'Developer tools', data: 'Data and BI', ai: 'AI', automation: 'Automation', workplace: 'Workplace (context)', frontend: 'Front-end frameworks (context)', server: 'Web servers (context)' };
     for (const [cat, label] of Object.entries(cats)) {
       const tools = toolInfo.filter((t) => t.category === cat);
       if (!tools.length) continue;
@@ -1665,7 +1715,7 @@ const JS = `'use strict';
   function buildToolPicker() {
     const box = $('only-tools');
     box.replaceChildren();
-    const cats = { cms: 'CMS', ssg: 'Site generators and frameworks', ecommerce: 'E-commerce', pim: 'PIM', email: 'Email', marketing: 'Marketing', support: 'Help desk and docs', docs: 'Documentation and office', design: 'Design', collaboration: 'Collaboration', developer: 'Developer tools', data: 'Data and BI', ai: 'AI', automation: 'Automation', workplace: 'Workplace (only when selected)' };
+    const cats = { cms: 'CMS', ssg: 'Site generators and frameworks', ecommerce: 'E-commerce', pim: 'PIM', email: 'Email', marketing: 'Marketing', support: 'Help desk and docs', docs: 'Documentation and office', design: 'Design', collaboration: 'Collaboration', developer: 'Developer tools', data: 'Data and BI', ai: 'AI', automation: 'Automation', workplace: 'Workplace (only when selected)', frontend: 'Front-end frameworks (only when selected)', server: 'Web servers (only when selected)' };
     for (const [cat, label] of Object.entries(cats)) {
       box.append(h('span', { class: 'cat' }, label));
       for (const t of toolInfo.filter((x) => x.category === cat)) {
@@ -1739,7 +1789,7 @@ const JS = `'use strict';
   }
 
   // ---- Views: Scans and Activity (#activity in the address) ----
-  const viewName = () => (location.hash === '#activity' ? 'activity' : location.hash === '#domains' ? 'domains' : location.hash === '#agencies' ? 'agencies' : location.hash === '#reports' ? 'reports' : location.hash === '#access' && isAdmin ? 'access' : 'scans');
+  const viewName = () => (location.hash === '#activity' ? 'activity' : location.hash === '#domains' ? 'domains' : location.hash === '#agencies' ? 'agencies' : location.hash === '#reports' ? 'reports' : location.hash === '#api' ? 'api' : location.hash === '#access' && isAdmin ? 'access' : 'scans');
   let actTimer = null;
   function showView() {
     const v = viewName();
@@ -1749,6 +1799,7 @@ const JS = `'use strict';
     $('reports-view').hidden = v !== 'reports';
     $('activity-view').hidden = v !== 'activity';
     $('access-view').hidden = v !== 'access';
+    $('api-view').hidden = v !== 'api';
     for (const a of document.querySelectorAll('#tabs .tab, .menu-nav a')) {
       if (a.dataset.view === v) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
@@ -1757,6 +1808,7 @@ const JS = `'use strict';
     if (v === 'activity') loadActivity(false);
     if (v === 'domains') { fillDomainFilters(); loadDomains(); loadCountryReport(); }
     if (v === 'access') { loadAccess(); loadRequests(); }
+    if (v === 'api') loadKeys();
     if (v === 'agencies') loadAgencies();
     if (v === 'reports') loadReport();
   }
@@ -2218,6 +2270,59 @@ const JS = `'use strict';
     $('ag-prev').disabled = agOffset === 0;
     $('ag-next').disabled = agOffset + AG_PAGE >= page.total;
   }
+
+  // ---- API keys: everyone manages their own; SuperAdmins also see everyone's ----
+  async function loadKeys() {
+    $('key-error').textContent = '';
+    try { renderKeys(await (await api('/keys')).json()); }
+    catch (e) { if (e.message !== 'unauthorized') $('key-error').textContent = e.message; }
+  }
+  function keyItem(k, showOwner) {
+    const expired = Date.parse(k.expiresAt) <= Date.now();
+    const sub = (showOwner ? (k.owner.name || k.owner.email || 'Someone') + ' · ' : '') + k.prefix + '… · created ' + when(k.createdAt)
+      + ' · ' + (expired ? 'expired ' : 'expires ') + when(k.expiresAt) + ' · ' + (k.lastUsedAt ? 'last used ' + when(k.lastUsedAt) : 'never used');
+    return h('li', {},
+      h('div', { class: 'body' }, h('span', { class: 'name' }, k.name + (expired ? ' (expired)' : '')), h('span', { class: 'sub' }, sub)),
+      h('button', { type: 'button', class: 'btn btn-ghost btn-sm btn-danger', 'aria-label': 'Revoke ' + k.name, onclick: () => {
+        if (confirm('Revoke the key “' + k.name + '”? Scripts using it stop working at once.')) revokeKey(k.id);
+      } }, 'Revoke'));
+  }
+  function renderKeys(data) {
+    const mine = data.keys.map((k) => keyItem(k, false));
+    $('key-list').replaceChildren(...(mine.length ? mine : [h('li', { class: 'hint' }, 'No keys yet. Create one above.')]));
+    $('keys-all-card').hidden = !data.all;
+    if (data.all) {
+      const all = data.all.map((k) => keyItem(k, true));
+      $('key-all').replaceChildren(...(all.length ? all : [h('li', { class: 'hint' }, 'Nobody has a key yet.')]));
+    }
+  }
+  async function revokeKey(id) {
+    $('key-error').textContent = '';
+    try { renderKeys(await (await api('/keys/revoke', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) })).json()); }
+    catch (e) { if (e.message !== 'unauthorized') $('key-error').textContent = e.message; }
+  }
+  $('key-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('key-error').textContent = '';
+    try {
+      const data = await (await api('/keys', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: $('key-name').value, days: Number($('key-days').value) }) })).json();
+      $('key-value').textContent = data.key;
+      $('key-new').hidden = false;
+      $('key-copy').textContent = 'Copy';
+      $('key-name').value = '';
+      renderKeys(data);
+    } catch (err) {
+      if (err.message !== 'unauthorized') $('key-error').textContent = err.message;
+    }
+  });
+  $('key-copy').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText($('key-value').textContent);
+      $('key-copy').textContent = 'Copied';
+    } catch {
+      $('key-copy').textContent = 'Select and copy it';
+    }
+  });
 
   // ---- Access: who else can sign in (administrators only) ----
   async function loadAccess() {

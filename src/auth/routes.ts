@@ -169,7 +169,9 @@ export function authRoutes(options: AuthOptions): { routes: Hono; requireUiSessi
     const u = user(c);
     if (!u) throw new ToolError(401, 'signed_out', 'Sign in with your Supertext account.');
     // Looking is for everyone signed in; changing anything (runs, lists, the Access list) only for SuperAdmins.
-    if (!['GET', 'HEAD'].includes(c.req.method) && !u.superAdmin) {
+    // The one exception: everyone creates and revokes their own API keys (app.ts checks whose key it is).
+    const ownKeys = /\/api\/keys(?:\/revoke)?$/.test(new URL(c.req.url).pathname);
+    if (!['GET', 'HEAD'].includes(c.req.method) && !u.superAdmin && !ownKeys) {
       throw new ToolError(403, 'superadmin_only', 'Only SuperAdmins can start scans or change lists and access.');
     }
     c.set('uiUser' as never, u as never);
