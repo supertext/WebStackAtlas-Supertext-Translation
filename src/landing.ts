@@ -424,6 +424,7 @@ button[type="submit"]:disabled { opacity: .6; cursor: progress; }
 .result .example { max-width: none; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 0 6px; font-size: 13px; color: var(--muted); }
 .result .another { background: none; border: 0; padding: 0; font: inherit; font-size: 13px; color: var(--heading); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .result .another:hover { color: var(--link-hover); }
+.result .again:disabled { opacity: .5; cursor: progress; }
 .result a.plugin:hover { text-decoration: underline; text-underline-offset: 2px; }
 
 .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 28px 40px; margin: 24px 0 0; }
@@ -628,10 +629,13 @@ const JS = String.raw`'use strict';
     rows.push(h('div', {}, h('dt', {}, 'Languages'), h('dd', {}, r.languages.length ? r.languages.map((l) => l.toUpperCase()).join(', ') : 'One, or none we could tell')));
     const another = example ? h('button', { type: 'button', class: 'another' }, 'Show another') : null;
     if (another) another.addEventListener('click', loadExample);
+    // Scan again: a fresh scan instead of the stored result (counts against the new scans per hour).
+    const again = h('button', { type: 'button', class: 'another again' }, 'Scan again');
+    again.addEventListener('click', () => runCheck(r.domain, true));
     $('result').replaceChildren(
       ...(example ? [h('p', { class: 'example' }, 'An example from our scans', another)] : []),
       h('h3', {}, r.domain),
-      h('p', { class: 'when' }, example ? 'Scanned on ' + when + '.' : (r.stored ? 'From our scan of ' : 'Scanned just now, ') + when + '.'),
+      h('p', { class: 'when' }, example ? 'Scanned on ' + when + '. ' : (r.stored ? 'From our scan of ' : 'Scanned just now, ') + when + '. ', again),
       h('dl', {}, ...rows),
     );
     $('result').hidden = false;
@@ -648,16 +652,15 @@ const JS = String.raw`'use strict';
     } catch { /* the section works without it */ }
   }
 
-  $('check-form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const url = $('check-url').value.trim();
+  async function runCheck(url, fresh) {
     const msg = $('check-msg');
     msg.className = 'msg';
     if (!url) { msg.className = 'msg bad'; msg.textContent = 'Enter a website address, such as example.ch.'; return; }
     $('check-go').disabled = true;
-    msg.textContent = 'Looking it up… a new scan takes up to half a minute.';
+    for (const b of $('result').querySelectorAll('button.again')) b.disabled = true;
+    msg.textContent = fresh ? 'Scanning ' + url + ' again… this takes up to half a minute.' : 'Looking it up… a new scan takes up to half a minute.';
     try {
-      const r = await post('/scan', { url });
+      const r = await post('/scan', fresh ? { url, fresh: true } : { url });
       checked = true;
       msg.textContent = '';
       showResult(r);
@@ -666,7 +669,12 @@ const JS = String.raw`'use strict';
       msg.textContent = err.message;
     } finally {
       $('check-go').disabled = false;
+      for (const b of $('result').querySelectorAll('button.again')) b.disabled = false;
     }
+  }
+  $('check-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    runCheck($('check-url').value.trim(), false);
   });
 
   // ---- Sign up / sign in by e-mail ----

@@ -2570,14 +2570,14 @@ const JS = `'use strict';
   }
 
   /** Scans one domain now (SuperAdmins): "Scan now" or "Scan again", then the list shows its new result. */
-  function scanOneButton(d) {
+  function scanOneButton(d, after = loadDomains) {
     const btn = h('button', { type: 'button', class: 'scan-one', title: 'Scan ' + d.domain + ' now, with every detection' }, d.lastScannedAt ? 'Scan again' : 'Scan now');
     btn.addEventListener('click', async () => {
       btn.disabled = true;
       btn.textContent = 'Scanning…';
       try {
         await api(isMember ? '/scan-site' : '/domains/scan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ domain: d.domain }) });
-        await loadDomains();
+        await after();
       } catch (e) {
         if (e.message === 'unauthorized') return;
         btn.disabled = false;
@@ -3040,7 +3040,8 @@ const JS = `'use strict';
       h('td', { class: 'num' }, fmt(offset + i + 1)),
       h('td', { class: 'dom' }, h('div', { class: 'dom-in' }, siteAvatar(r.domain),
         h('div', {}, h('a', { href: 'https://' + r.domain + '/', target: '_blank', rel: 'noopener noreferrer' }, breakable(r.domain)),
-          (r.tranco_rank || r.cc_hosts) ? h('div', { class: 'hint' }, [r.tranco_rank ? 'Tranco #' + fmt(Number(r.tranco_rank)) : '', r.cc_hosts && Number(r.cc_hosts) > 1 ? fmt(Number(r.cc_hosts)) + ' subdomains' : ''].filter(Boolean).join(' · ')) : null))),
+          (r.tranco_rank || r.cc_hosts) ? h('div', { class: 'hint' }, [r.tranco_rank ? 'Tranco #' + fmt(Number(r.tranco_rank)) : '', r.cc_hosts && Number(r.cc_hosts) > 1 ? fmt(Number(r.cc_hosts)) + ' subdomains' : ''].filter(Boolean).join(' · ')) : null,
+          isAdmin ? scanOneButton({ domain: r.domain, lastScannedAt: true }, renderDetail) : null))),
       leadCell(r),
       toolsCell(r),
       h('td', { class: r.company || r.uid || r.agency || r.title ? 'co' : 'co no-co' },

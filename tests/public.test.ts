@@ -123,6 +123,10 @@ describe('public page', () => {
     expect(again.stored).toBe(true);
     expect(again.scannedAt).toBeTruthy();
     expect(again.systems.map((s) => s.id)).toContain('wordpress');
+    // Scan again: a fresh scan instead of the stored result.
+    const fresh = (await (await r.pub('/scan', { url: 'wp.ch', fresh: true })).json()) as { stored: boolean; systems: { id: string }[] };
+    expect(fresh.stored).toBe(false);
+    expect(fresh.systems.map((s) => s.id)).toContain('wordpress');
   });
 
   it('shows one of the sites we found a system on as an example', async () => {

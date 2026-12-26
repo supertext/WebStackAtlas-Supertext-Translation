@@ -183,7 +183,7 @@ export function publicRoutes(deps: PublicDeps): Hono {
     return c.json({ example: { ...publicView(pick.domain, pick.row, plugins), scannedAt: pick.scannedAt, stored: true } });
   });
 
-  /** One website: our stored result when we have a recent one, else a fresh scan (rate limited). */
+  /** One website: our stored result when we have a recent one, else a fresh scan (rate limited). `fresh: true` (Scan again) always scans. */
   api.post('/scan', async (c) => {
     const b = await body(c);
     const domain = normalizeDomain(String(b.url ?? '').slice(0, 300), SCAN_TLDS);
@@ -191,7 +191,7 @@ export function publicRoutes(deps: PublicDeps): Hono {
     if (!lookups.take(ip(c))) throw new ToolError(429, 'rate_limited', 'Too many look-ups from your address. Try again in an hour.');
     const known = await store.knownDomain(domain);
     const recent = (at: string | null | undefined) => !!at && Date.now() - Date.parse(at) < STORED_DAYS * 86_400_000;
-    if (known && recent(known.lastScannedAt)) {
+    if (known && recent(known.lastScannedAt) && b.fresh !== true) {
       const latest = await store.latestResult(domain);
       return c.json({ ...publicView(domain, latest?.row ?? null, plugins), scannedAt: known.lastScannedAt, stored: true });
     }
