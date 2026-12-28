@@ -9,3 +9,5 @@
 ^postgres
 # The Agent Toolbox repository is private: GitHub answers 404 to the link checker
 (?i)^https://github\.com/supertext/Supertext-Agent-Toolbox
+# Fossies answers 401 to the link checker
+^https://fossies\.org/
