@@ -601,6 +601,7 @@ const HTML = `<!doctype html>
         <button type="submit" class="btn btn-primary">Create key</button>
       </form>
       <label class="choice key-run" id="key-run-wrap" hidden><input type="checkbox" id="key-run"> <span>Allow starting and stopping scans<br><span class="hint">SuperAdmins only. The key keeps this right until it expires or is revoked, so give it a short life.</span></span></label>
+      <label class="choice key-run" id="key-unlimited-wrap" hidden><input type="checkbox" id="key-unlimited"> <span>No hourly limit<br><span class="hint">SuperAdmins only. For your own scripts: the key isn’t held to the calls and scans per hour. At most three websites are still scanned at a time.</span></span></label>
       <div id="key-new" class="key-new" hidden>
         <p><strong>Copy your new key now.</strong> It won’t be shown again.</p>
         <div class="key-copy"><code id="key-value"></code><button type="button" id="key-copy" class="btn btn-sm">Copy</button></div>
@@ -2396,7 +2397,7 @@ const JS = `'use strict';
     const sub = (showOwner ? (k.owner.name || k.owner.email || 'Someone') + ' · ' : '') + k.prefix + '… · created ' + when(k.createdAt)
       + ' · ' + (expired ? 'expired ' : 'expires ') + when(k.expiresAt) + ' · ' + (k.lastUsedAt ? 'last used ' + when(k.lastUsedAt) : 'never used');
     return h('li', {},
-      h('div', { class: 'body' }, h('span', { class: 'name' }, k.name + (expired ? ' (expired)' : '')), k.canRun ? h('span', { class: 'sub key-runs' }, 'May start and stop scans') : null, h('span', { class: 'sub' }, sub)),
+      h('div', { class: 'body' }, h('span', { class: 'name' }, k.name + (expired ? ' (expired)' : '')), k.canRun || k.unlimited ? h('span', { class: 'sub key-runs' }, [k.canRun ? 'May start and stop scans' : '', k.unlimited ? 'No hourly limit' : ''].filter(Boolean).join(' · ')) : null, h('span', { class: 'sub' }, sub)),
       h('button', { type: 'button', class: 'btn btn-ghost btn-sm btn-danger', 'aria-label': 'Revoke ' + k.name, onclick: () => {
         if (confirm('Revoke the key “' + k.name + '”? Scripts using it stop working at once.')) revokeKey(k.id);
       } }, 'Revoke'));
@@ -2406,6 +2407,7 @@ const JS = `'use strict';
     $('key-list').replaceChildren(...(mine.length ? mine : [h('li', { class: 'hint' }, 'No keys yet. Create one above.')]));
     $('keys-all-card').hidden = !data.all;
     $('key-run-wrap').hidden = !data.all;
+    $('key-unlimited-wrap').hidden = !data.all;
     if (data.all) {
       const all = data.all.map((k) => keyItem(k, true));
       $('key-all').replaceChildren(...(all.length ? all : [h('li', { class: 'hint' }, 'Nobody has a key yet.')]));
@@ -2420,12 +2422,13 @@ const JS = `'use strict';
     e.preventDefault();
     $('key-error').textContent = '';
     try {
-      const data = await (await api('/keys', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: $('key-name').value, days: Number($('key-days').value), ...($('key-run').checked && !$('key-run-wrap').hidden ? { canRun: true } : {}) }) })).json();
+      const data = await (await api('/keys', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: $('key-name').value, days: Number($('key-days').value), ...($('key-run').checked && !$('key-run-wrap').hidden ? { canRun: true } : {}), ...($('key-unlimited').checked && !$('key-unlimited-wrap').hidden ? { unlimited: true } : {}) }) })).json();
       $('key-value').textContent = data.key;
       $('key-new').hidden = false;
       $('key-copy').textContent = 'Copy';
       $('key-name').value = '';
       $('key-run').checked = false;
+      $('key-unlimited').checked = false;
       renderKeys(data);
     } catch (err) {
       if (err.message !== 'unauthorized') $('key-error').textContent = err.message;

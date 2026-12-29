@@ -114,7 +114,8 @@ export function apiRoutes(deps: ApiDeps): Hono {
   const keyOf = (c: Context) => c.get('apiKey' as never) as ApiKey;
 
   api.use('*', async (c, next) => {
-    if (!calls.take(keyOf(c).id)) throw new ToolError(429, 'rate_limited', `A key can make ${config.api.requestsPerHour} calls per hour. Try again later.`);
+    const k = keyOf(c);
+    if (!k.unlimited && !calls.take(k.id)) throw new ToolError(429, 'rate_limited', `A key can make ${config.api.requestsPerHour} calls per hour. Try again later.`);
     await next();
   });
 
@@ -141,7 +142,7 @@ export function apiRoutes(deps: ApiDeps): Hono {
     const domain = typeof value === 'string' ? normalizeDomain(value.slice(0, 300), SCAN_TLDS) : null;
     if (!domain) throw new ToolError(400, 'bad_domain', `${BAD_DOMAIN} Body: {"domain": "example.ch"}.`);
     const key = keyOf(c);
-    if (!scans.take(key.id)) throw new ToolError(429, 'rate_limited', `A key can start ${config.api.scansPerHour} scans per hour. Try again later.`);
+    if (!key.unlimited && !scans.take(key.id)) throw new ToolError(429, 'rate_limited', `A key can start ${config.api.scansPerHour} scans per hour. Try again later.`);
     const known = await store.knownDomain(domain);
     if (known) {
       const result = await runner.scanOne(domain);

@@ -185,6 +185,25 @@ describe('API /api/v1', () => {
     expect((await r.call('/scans', await r.newKey(AUTH, 'other'), { method: 'POST', body: JSON.stringify({ domain: 'plain.ch' }) })).status).toBe(200);
   });
 
+  it('lets a SuperAdmin create a key without the hourly limits', async () => {
+    const r = await rig({ API_SCANS_PER_HOUR: '1', API_REQUESTS_PER_HOUR: '3' });
+    const bob = uiHeaders({ sub: 'bob', name: 'Bob', email: 'bob@supertext.com', superAdmin: false });
+    const refused = await r.ui('/keys', { name: 'Bulk', days: 30, unlimited: true }, bob);
+    expect(refused.status).toBe(403);
+    expect(await errorCode(refused)).toBe('superadmin_only');
+    const created = (await (await r.ui('/keys', { name: 'Bulk', days: 30, unlimited: true })).json()) as { key: string; created: { unlimited: boolean } };
+    expect(created.created.unlimited).toBe(true);
+    const listed = (await (await r.ui('/keys')).json()) as { keys: { name: string; unlimited: boolean }[] };
+    expect(listed.keys.find((k) => k.name === 'Bulk')?.unlimited).toBe(true);
+    for (let i = 0; i < 3; i++) expect((await r.call('/scans', created.key, { method: 'POST', body: JSON.stringify({ domain: 'plain.ch' }) })).status).toBe(200);
+    for (let i = 0; i < 5; i++) expect((await r.call('/technologies', created.key)).status).toBe(200);
+    // An ordinary key is still held to them.
+    const plain = await r.newKey(AUTH, 'plain');
+    for (let i = 0; i < 3; i++) await r.call('/technologies', plain);
+    expect(await errorCode(await r.call('/technologies', plain))).toBe('rate_limited');
+    expect(JSON.stringify((await r.activity.recent()).entries)).toContain('no hourly limit');
+  });
+
   it('stops the keys of someone let in by the access list when their entry is removed', async () => {
     const r = await rig();
     await r.access.add('dora@partner.ch', 'Ada');

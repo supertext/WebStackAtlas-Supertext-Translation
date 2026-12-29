@@ -161,7 +161,7 @@ export const API_DOCS_HTML = String.raw`<!doctype html>
 
 <section class="band" aria-labelledby="lim-h">
   <h2 id="lim-h">Limits and errors</h2>
-  <p>Per key and hour: 1,000 calls, of which 60 scans. Across the service, three domains are scanned at a time. Errors come as <code>{"error": {"code": "…", "message": "…"}}</code>; the codes stay the same, the messages may change.</p>
+  <p>Per key and hour: 1,000 calls, of which 60 scans; keys a SuperAdmin created with <em>No hourly limit</em> aren’t held to these. Across the service, three domains are scanned at a time. Errors come as <code>{"error": {"code": "…", "message": "…"}}</code>; the codes stay the same, the messages may change.</p>
   <div class="cmp-wrap">
     <table class="cmp errs">
       <thead><tr><th scope="col">Code</th><th scope="col">Status</th><th scope="col">When</th></tr></thead>
