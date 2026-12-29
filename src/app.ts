@@ -261,6 +261,19 @@ export function createApp(options: AppOptions) {
     return keyList(c);
   });
 
+  // SuperAdmins switch the hourly limits off (or back on) for any existing key.
+  keyRoutes.post('/limit', async (c) => {
+    const u = signedIn(c);
+    if (!u.superAdmin) throw new ToolError(403, 'superadmin_only', 'Only SuperAdmins can change a key’s hourly limit.');
+    const b = await keyBody(c);
+    if (typeof b.unlimited !== 'boolean') throw new ToolError(400, 'bad_request', 'Send JSON: {"id": "…", "unlimited": true}.');
+    const k = typeof b.id === 'string' ? await keys.setUnlimited(b.id, b.unlimited) : null;
+    if (!k) throw new ToolError(404, 'not_found', 'That key doesn’t exist (any more).');
+    const whose = k.owner.sub === u.sub ? 'their' : `${k.owner.name ?? 'someone'}’s`;
+    ctx.activity.info('service', `${u.name ?? 'Someone'} ${k.unlimited ? 'lifted the hourly limit of' : 'put the hourly limit back on'} ${whose} API key “${k.name}” (${k.prefix}…).`);
+    return keyList(c);
+  });
+
   // The API for scripts: documentation (public) and /api/v1 behind a key.
   const docHeaders = { 'Content-Security-Policy': CSP, 'Referrer-Policy': 'same-origin', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-cache' };
   app.get('/api', (c) => c.redirect('/api/docs', 302));

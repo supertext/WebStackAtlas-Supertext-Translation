@@ -4,7 +4,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## Unreleased
 
-- **API keys without the hourly limit:** SuperAdmins can tick *No hourly limit* when creating a key; it isn't held to the calls and scans per hour (three scans at a time across the service still apply).
+- **API keys without the hourly limit:** SuperAdmins can tick *No hourly limit* when creating a key; it isn't held to the calls and scans per hour (three scans at a time across the service still apply). For existing keys, SuperAdmins switch it on and off with *No hourly limit* / *Limit hourly* next to the key.
 - **Scan again** on every result of the public website check (examples too) and on each row of the staff page's Results (SuperAdmins), next to the one the Domains tab had. On the public page it counts against the new scans per hour.
 - **Cloudflare bot check:** when a site answers with Cloudflare's bot check instead of its homepage, the result says so (*Cloudflare bot check*, context only), and the public check and *Scan a website* explain that the page couldn't be read.
 - **Detects TanStack Start** (server-rendered TanStack Router, used by Lovable and others).

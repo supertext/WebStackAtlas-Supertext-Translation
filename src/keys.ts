@@ -185,6 +185,15 @@ export class ApiKeys {
   }
 
   /** Revokes (deletes) a key; false if there was none. */
+  /** Switches the hourly limits off or on for an existing key (SuperAdmins, app.ts); takes effect with the next call. */
+  async setUnlimited(id: string, unlimited: boolean): Promise<ApiKey | null> {
+    const k = [...this.byHash.values()].find((x) => x.id === id);
+    if (!k) return null;
+    if (this.pool) await this.pool.query('UPDATE api_keys SET unlimited = $2 WHERE id = $1', [id, unlimited]);
+    k.unlimited = unlimited;
+    return k;
+  }
+
   async revoke(id: string): Promise<boolean> {
     const k = [...this.byHash.values()].find((x) => x.id === id);
     if (!k) return false;

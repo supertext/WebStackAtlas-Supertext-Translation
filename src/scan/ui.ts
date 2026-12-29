@@ -1224,6 +1224,7 @@ dialog#how::backdrop { background: rgba(20, 20, 19, .5); }
 .sc-blocked { margin: 12px 0 0; padding: 10px 14px; border-radius: 10px; background: var(--chip); }
 .key-form .key-days { flex: 0 0 9.5rem; width: 9.5rem; }
 .key-run { margin-top: 12px; }
+.key-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .key-runs { font-weight: 600; }
 .key-new { margin-top: 16px; padding: 14px 16px; border-radius: 10px; background: var(--chip); }
 .key-new p { margin: 0 0 8px; }
@@ -2392,26 +2393,33 @@ const JS = `'use strict';
     try { renderKeys(await (await api('/keys')).json()); }
     catch (e) { if (e.message !== 'unauthorized') $('key-error').textContent = e.message; }
   }
-  function keyItem(k, showOwner) {
+  function keyItem(k, showOwner, superAdmin) {
     const expired = Date.parse(k.expiresAt) <= Date.now();
     const sub = (showOwner ? (k.owner.name || k.owner.email || 'Someone') + ' · ' : '') + k.prefix + '… · created ' + when(k.createdAt)
       + ' · ' + (expired ? 'expired ' : 'expires ') + when(k.expiresAt) + ' · ' + (k.lastUsedAt ? 'last used ' + when(k.lastUsedAt) : 'never used');
     return h('li', {},
       h('div', { class: 'body' }, h('span', { class: 'name' }, k.name + (expired ? ' (expired)' : '')), k.canRun || k.unlimited ? h('span', { class: 'sub key-runs' }, [k.canRun ? 'May start and stop scans' : '', k.unlimited ? 'No hourly limit' : ''].filter(Boolean).join(' · ')) : null, h('span', { class: 'sub' }, sub)),
-      h('button', { type: 'button', class: 'btn btn-ghost btn-sm btn-danger', 'aria-label': 'Revoke ' + k.name, onclick: () => {
-        if (confirm('Revoke the key “' + k.name + '”? Scripts using it stop working at once.')) revokeKey(k.id);
-      } }, 'Revoke'));
+      h('div', { class: 'key-actions' },
+        superAdmin ? h('button', { type: 'button', class: 'btn btn-ghost btn-sm', 'aria-label': (k.unlimited ? 'Put the hourly limit back on ' : 'Remove the hourly limit of ') + k.name, onclick: () => setUnlimited(k.id, !k.unlimited) }, k.unlimited ? 'Limit hourly' : 'No hourly limit') : null,
+        h('button', { type: 'button', class: 'btn btn-ghost btn-sm btn-danger', 'aria-label': 'Revoke ' + k.name, onclick: () => {
+          if (confirm('Revoke the key “' + k.name + '”? Scripts using it stop working at once.')) revokeKey(k.id);
+        } }, 'Revoke')));
   }
   function renderKeys(data) {
-    const mine = data.keys.map((k) => keyItem(k, false));
+    const mine = data.keys.map((k) => keyItem(k, false, Boolean(data.all)));
     $('key-list').replaceChildren(...(mine.length ? mine : [h('li', { class: 'hint' }, 'No keys yet. Create one above.')]));
     $('keys-all-card').hidden = !data.all;
     $('key-run-wrap').hidden = !data.all;
     $('key-unlimited-wrap').hidden = !data.all;
     if (data.all) {
-      const all = data.all.map((k) => keyItem(k, true));
+      const all = data.all.map((k) => keyItem(k, true, true));
       $('key-all').replaceChildren(...(all.length ? all : [h('li', { class: 'hint' }, 'Nobody has a key yet.')]));
     }
+  }
+  async function setUnlimited(id, unlimited) {
+    $('key-error').textContent = '';
+    try { renderKeys(await (await api('/keys/limit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, unlimited }) })).json()); }
+    catch (e) { if (e.message !== 'unauthorized') $('key-error').textContent = e.message; }
   }
   async function revokeKey(id) {
     $('key-error').textContent = '';

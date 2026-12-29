@@ -204,6 +204,26 @@ describe('API /api/v1', () => {
     expect(JSON.stringify((await r.activity.recent()).entries)).toContain('no hourly limit');
   });
 
+  it('lets a SuperAdmin lift and restore the hourly limit of an existing key', async () => {
+    const r = await rig({ API_REQUESTS_PER_HOUR: '2' });
+    const bob = uiHeaders({ sub: 'bob', name: 'Bob', email: 'bob@supertext.com', superAdmin: false });
+    const made = (await (await r.ui('/keys', { name: 'VibeHunt', days: 90 }, bob)).json()) as { key: string; created: { id: string } };
+    for (let i = 0; i < 2; i++) await r.call('/technologies', made.key);
+    expect(await errorCode(await r.call('/technologies', made.key))).toBe('rate_limited');
+    // Only SuperAdmins, and the body must say which way.
+    expect((await r.ui('/keys/limit', { id: made.created.id, unlimited: true }, bob)).status).toBe(403);
+    expect(await errorCode(await r.ui('/keys/limit', { id: made.created.id }))).toBe('bad_request');
+    expect(await errorCode(await r.ui('/keys/limit', { id: 'nope', unlimited: true }))).toBe('not_found');
+    const lifted = (await (await r.ui('/keys/limit', { id: made.created.id, unlimited: true })).json()) as { all: { id: string; unlimited: boolean }[] };
+    expect(lifted.all.find((k) => k.id === made.created.id)?.unlimited).toBe(true);
+    for (let i = 0; i < 5; i++) expect((await r.call('/technologies', made.key)).status).toBe(200);
+    await r.ui('/keys/limit', { id: made.created.id, unlimited: false });
+    expect(await errorCode(await r.call('/technologies', made.key))).toBe('rate_limited');
+    const log = JSON.stringify((await r.activity.recent()).entries);
+    expect(log).toContain('lifted the hourly limit of Bob’s API key “VibeHunt”');
+    expect(log).not.toContain(made.key);
+  });
+
   it('stops the keys of someone let in by the access list when their entry is removed', async () => {
     const r = await rig();
     await r.access.add('dora@partner.ch', 'Ada');
