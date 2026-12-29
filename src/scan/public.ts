@@ -4,7 +4,7 @@ import type { Config } from '../config.js';
 import { ToolError } from '../errors.js';
 import type { Mailer } from '../mail.js';
 import { parseRequest, RequestError, type AccessRequests } from '../requests.js';
-import { COUNTRY_NAME, COUNTRY_TLDS } from './countries.js';
+import { ANY_TLD, COUNTRY_NAME, COUNTRY_TLDS } from './countries.js';
 import { normalizeDomain, type Row } from './detect.js';
 import { CATEGORY, CONTEXT_TOOLS, TOOL_NAMES, type Category } from './fingerprints.js';
 import { INTEGRATIONS_PAGE, type PluginCatalog } from './plugins.js';
@@ -25,10 +25,8 @@ export const STATS_DEPTH = 2000;
 export const EXAMPLE_POOL = 500;
 /** A stored result younger than this answers a scan request; older ones are scanned again. */
 export const STORED_DAYS = 90;
-/** Top-level domains a visitor may ask about: the 32 countries and the usual generic ones. */
-export const SCAN_TLDS = [...COUNTRY_TLDS, 'com', 'net', 'org', 'eu', 'io', 'info', 'biz', 'swiss', 'app', 'dev', 'shop', 'online', 'site', 'co',
-  // Generic endings common for startups, agencies and apps (vibehunt.me was refused before).
-  'me', 'ai', 'xyz', 'tech', 'studio', 'agency', 'digital', 'cloud', 'store', 'design', 'media', 'world', 'website', 'page', 'so', 'gg', 'tv', 'ly', 'to', 'sh', 'one', 'live', 'news', 'blog', 'company', 'solutions', 'group', 'zone'];
+/** Endings a single website may have (public check, Scan a website, the API): any well-formed one but the reserved (countries.ts). Imports keep their countries. */
+export const SCAN_TLDS = ANY_TLD;
 
 export const CATEGORY_NAMES: Record<Category, string> = {
   cms: 'CMS', ssg: 'Site generator or framework', translation: 'Translation tool', ecommerce: 'E-commerce', pim: 'PIM', email: 'Email marketing',
@@ -187,7 +185,7 @@ export function publicRoutes(deps: PublicDeps): Hono {
   api.post('/scan', async (c) => {
     const b = await body(c);
     const domain = normalizeDomain(String(b.url ?? '').slice(0, 300), SCAN_TLDS);
-    if (!domain) throw new ToolError(400, 'bad_domain', 'Enter a website address such as example.ch (Swiss, Liechtenstein and European country domains, .com, .eu, .org and a few more).');
+    if (!domain) throw new ToolError(400, 'bad_domain', 'Enter a website address such as example.ch.');
     if (!lookups.take(ip(c))) throw new ToolError(429, 'rate_limited', 'Too many look-ups from your address. Try again in an hour.');
     const known = await store.knownDomain(domain);
     const recent = (at: string | null | undefined) => !!at && Date.now() - Date.parse(at) < STORED_DAYS * 86_400_000;

@@ -9,7 +9,7 @@ const ERRORS: [code: string, status: number, when: string][] = [
   ['no_key', 401, 'No Authorization header, or not “Bearer wsa_…”.'],
   ['bad_key', 401, 'The key is unknown, revoked or expired, or its owner can no longer sign in.'],
   ['key_in_url', 400, 'A key was sent in the address (?key=, ?api_key=, ?token=, …). Send it in the header, and revoke that key: addresses end up in logs.'],
-  ['bad_domain', 400, 'Not a domain Web Stack Atlas covers.'],
+  ['bad_domain', 400, 'Not a website address (any public domain ending works; names for local networks such as .local or .internal don’t).'],
   ['not_scanned', 404, 'The domain hasn’t been scanned yet; scan it with POST /scans.'],
   ['rate_limited', 429, 'The key’s calls or scans for this hour are used up.'],
   ['busy', 429, 'Three domains are being scanned already; try again in a moment.'],
@@ -137,7 +137,7 @@ export const API_DOCS_HTML = String.raw`<!doctype html>
   <p>Scans one domain now and answers with the same fields as above, plus <code>stored</code>. A domain on Web Stack Atlas’s lists (2.3 million in 32 European countries) is stored with its company data, like <em>Scan now</em> on the Domains tab. Any other domain is scanned and answered, but not stored. A scan takes from a few seconds to about a minute.</p>
   <pre><code>curl -X POST -H "Authorization: Bearer $WSA_KEY" -H "Content-Type: application/json" \
   -d '{"domain": "example.ch"}' https://www.webstackatlas.com/api/v1/scans</code></pre>
-  <p>Domains: the 32 country domains Web Stack Atlas covers (<code>.ch</code>, <code>.li</code>, <code>.de</code>, <code>.fr</code>, <code>.it</code>, <code>.at</code>, …) and <code>.com</code>, <code>.net</code>, <code>.org</code>, <code>.eu</code>, <code>.io</code>, <code>.info</code>, <code>.biz</code>, <code>.swiss</code>, <code>.app</code>, <code>.dev</code>, <code>.shop</code>, <code>.online</code>, <code>.site</code>, <code>.co</code>, <code>.me</code>, <code>.ai</code>, <code>.xyz</code>, <code>.tech</code>, <code>.studio</code>, <code>.agency</code>, <code>.digital</code>, <code>.cloud</code> and a few more. An address like <code>https://www.example.ch/de/</code> is read as <code>example.ch</code>.</p>
+  <p>Domains: any public website address, whatever its ending (<code>.ch</code>, <code>.com</code>, <code>.md</code>, <code>.food</code>, <code>.community</code>, <code>.co.za</code>, …). Names for local networks and tests (<code>.local</code>, <code>.internal</code>, <code>.localhost</code>, <code>.test</code>, …) are refused. An address like <code>https://www.example.ch/de/</code> is read as <code>example.ch</code>. The lists Web Stack Atlas imports stay limited to its 32 countries.</p>
 
   <h3 id="get-tech"><code>GET /technologies</code></h3>
   <p>Everything Web Stack Atlas recognises: id, name, category, whether it’s context only, Supertext’s plugin for it, and how it’s recognised (<code>signals</code>, the same as “How detection works” on the staff page).</p>

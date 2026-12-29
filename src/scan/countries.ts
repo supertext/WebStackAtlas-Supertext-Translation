@@ -91,13 +91,22 @@ const LABEL = /^(?:xn--)?[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
  * Splits a host into its registrable domain and the subdomain in front of it, or null when the
  * host isn't under one of `tlds` ("shop.example.co.uk" → example.co.uk + "shop").
  */
+/** `tlds` for "any ending" (single-site checks): every well-formed top-level domain except the reserved ones. */
+export const ANY_TLD: readonly string[] = Object.freeze(['*']);
+const TLD_SHAPE = /^(?:[a-z]{2,24}|xn--[a-z0-9-]{1,59})$/;
+// Reserved for local networks, tests and documentation (RFC 2606, 6761, 6762, 7686, 8375; ICANN's .internal): never a public website.
+const RESERVED_TLDS = new Set(['local', 'localhost', 'internal', 'test', 'example', 'invalid', 'onion', 'arpa', 'lan', 'home', 'corp', 'intranet', 'private', 'localdomain']);
+// Under country endings we don't know the registry's rules for: the usual second-level names (co.za, com.au, org.nz).
+const GENERIC_SECOND = new Set(['co', 'com', 'net', 'org', 'gov', 'edu', 'ac', 'or', 'ne', 'go']);
+
 export function splitHost(host: string, tlds: readonly string[]): { domain: string; sub: string } | null {
   const labels = host.toLowerCase().replace(/\.$/, '').split('.');
   if (labels.length < 2) return null;
   const tld = labels[labels.length - 1];
-  if (!tlds.includes(tld)) return null;
+  const any = tlds === ANY_TLD;
+  if (any ? !TLD_SHAPE.test(tld) || RESERVED_TLDS.has(tld) : !tlds.includes(tld)) return null;
   const second = labels[labels.length - 2];
-  const three = SECOND.get(tld)?.has(second) ?? false;
+  const three = SECOND.has(tld) ? SECOND.get(tld)!.has(second) : any && tld.length === 2 && !COUNTRY_TLDS.includes(tld) && GENERIC_SECOND.has(second);
   if (three && labels.length < 3) return null; // "co.uk" itself
   const size = three ? 3 : 2;
   const name = labels[labels.length - size];

@@ -295,6 +295,12 @@ describe('domain endings', () => {
     const { SCAN_TLDS } = await import('../src/scan/public.js');
     expect(normalizeDomain('https://vibehunt.me/', SCAN_TLDS)).toBe('vibehunt.me');
     expect(normalizeDomain('www.example.ai/de', SCAN_TLDS)).toBe('example.ai');
-    expect(normalizeDomain('example.invalidending', SCAN_TLDS)).toBeNull();
+    // Any public ending, as the VibeHunt list has them; second-level names under unknown country endings.
+    for (const [input, want] of [['https://vibevc.md/', 'vibevc.md'], ['https://www.makeitvegan.food/', 'makeitvegan.food'], ['https://therefor.us/', 'therefor.us'],
+      ['https://ganz.pro', 'ganz.pro'], ['https://responsible.pumpfoiling.community/', 'pumpfoiling.community'], ['shop.example.co.za', 'example.co.za'],
+      ['www.example.com.au', 'example.com.au'], ['www.example.co.uk', 'example.co.uk'], ['shop.example.ch', 'example.ch'], ['xn--bcher-kva.example.xn--p1ai', 'example.xn--p1ai']] as const) {
+      expect(normalizeDomain(input, SCAN_TLDS), input).toBe(want);
+    }
+    for (const bad of ['https://Nautilearn', 'printer.local', 'db.internal', 'app.localhost', 'x.test', 'example.123', 'a.b', 'nas.lan']) expect(normalizeDomain(bad, SCAN_TLDS), bad).toBeNull();
   });
 });

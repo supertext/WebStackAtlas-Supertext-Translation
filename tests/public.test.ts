@@ -145,9 +145,9 @@ describe('public page', () => {
     expect(JSON.stringify(data)).not.toMatch(/company|agency|score|uid/i);
   });
 
-  it('refuses addresses outside the allowed domains', async () => {
+  it('refuses what is not a public website address', async () => {
     const r = await rig();
-    for (const url of ['', 'localhost', 'http://10.0.0.1/', 'example.invalidending', 'a'.repeat(400)]) {
+    for (const url of ['', 'localhost', 'http://10.0.0.1/', 'printer.local', 'db.internal', 'example.123', 'a'.repeat(400)]) {
       const res = await r.pub('/scan', { url });
       expect(res.status).toBe(400);
       expect(((await res.json()) as { error: { code: string } }).error.code).toBe('bad_domain');
