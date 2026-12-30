@@ -1796,3 +1796,18 @@ describe('Cloudflare bot check and TanStack Start', async () => {
     expect(none.tools).not.toContain('tanstack-start');
   });
 });
+
+describe('languages', async () => {
+  const { detectLanguages } = await import('../src/scan/company.js');
+  const at = (html: string) => detectLanguages({ html, url: 'https://example.com/', status: 200, headers: {}, cookies: [] }).all;
+  it('counts every declared ISO 639-1 language (hreflang, html lang), as on vibesail.com', () => {
+    const tags = ['ar', 'de', 'en', 'es', 'fr', 'hi', 'id', 'it', 'ja', 'ko', 'nl', 'pt', 'ru', 'zh', 'x-default'].map((l) => `<link rel="alternate" hreflang="${l}" href="https://example.com/${l}/">`).join('');
+    expect(at(`<html lang="en"><head>${tags}</head></html>`)).toEqual(['ar', 'de', 'en', 'es', 'fr', 'hi', 'id', 'it', 'ja', 'ko', 'nl', 'pt', 'ru', 'zh']);
+    expect(at('<html lang="sv-SE">')).toEqual(['sv']);
+    expect(at('<html lang="xx"><link hreflang="qq" href="/qq/">')).toEqual([]);
+  });
+  it('guesses from /xx/ links only for codes that are not usually something else', () => {
+    expect(at('<a href="/ko/">한국어</a><a href="/sv/">Svenska</a><a href="/cs/">Čeština</a>')).toEqual(['cs', 'ko', 'sv']);
+    expect(at('<a href="/id/123">Item</a><a href="/hr/">Jobs</a><a href="/uk/">UK</a><a href="/in/">India</a><a href="/me/">Me</a><a href="/ca/">Canada</a>')).toEqual([]);
+  });
+});

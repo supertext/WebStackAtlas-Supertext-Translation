@@ -6,7 +6,14 @@ import { withinTime } from './guard.js';
 // Languages
 // ---------------------------------------------------------------------------------
 
-const KNOWN_LANGS = new Set(['de', 'fr', 'it', 'en', 'rm', 'es', 'pt', 'nl', 'pl', 'tr', 'ru', 'zh', 'ja', 'ar']);
+// Every ISO 639-1 language code (ISO 639-2 registration authority, Library of Congress): a site that declares one
+// (<html lang>, hreflang, Content-Language) means it, so any of them counts there.
+const ISO_639_1 = new Set(('aa ab ae af ak am an ar as av ay az ba be bg bi bm bn bo br bs ca ce ch co cr cs cu cv cy da de dv dz ee el en eo es et eu fa ff fi fj fo fr fy ga gd gl gn gu gv ha he hi ho hr ht hu hy hz ia id ie ig ii ik io is it iu ja jv ka kg ki kj kk kl km kn ko kr ks ku kv kw ky la lb lg li ln lo lt lu lv mg mh mi mk ml mn mr ms mt my na nb nd ne ng nl nn no nr nv ny oc oj om or os pa pi pl ps pt qu rm rn ro ru rw sa sc sd se sg si sk sl sm sn so sq sr ss st su sv sw ta te tg th ti tk tl tn to tr ts tt tw ty ug uk ur uz ve vi vo wa wo xh yi yo za zh zu').split(' '));
+// A link to /fr/ is only a guess: two-letter paths are often something else (/id/123, /hr/ for human resources,
+// /uk/ or /ca/ for a country, /in/, /me/, /my/, /ms/, /pa/, /sa/, /se/, /tv/), so paths count only for these.
+const PATH_LANGS = new Set(['de', 'fr', 'it', 'en', 'rm', 'es', 'pt', 'nl', 'pl', 'tr', 'ru', 'zh', 'ja', 'ar', 'ko', 'hi', 'sv', 'da', 'fi', 'nb', 'nn', 'cs', 'sk', 'sl', 'hu', 'ro', 'bg', 'el', 'lt', 'lv', 'et', 'ga', 'lb', 'he', 'th', 'vi', 'fa', 'zu']);
+/** Languages a declaration may name (for tests and the docs). */
+export const DECLARED_LANGS = ISO_639_1;
 
 export const hostOf = (url: string) => {
   try {
@@ -20,15 +27,15 @@ const sameSite = (host: string, base: string) => {
   return h === base || h.endsWith(`.${base}`);
 };
 
-/** The declared language and every language the site links to (hreflang, /fr/ style paths). */
+/** The declared language and every language the site links to: any ISO 639-1 code in hreflang or <html lang>, a shorter list for /fr/ style paths. */
 export function detectLanguages(page: Page): { primary: string; all: string[] } {
   const { html } = page;
   const primary = (/<html[^>]*\blang=["']?([a-zA-Z]{2})/i.exec(html)?.[1] ?? (page.headers['content-language'] ?? '').slice(0, 2)).toLowerCase();
   const langs = new Set<string>();
-  if (KNOWN_LANGS.has(primary)) langs.add(primary);
+  if (ISO_639_1.has(primary)) langs.add(primary);
   for (const m of html.matchAll(/hreflang=["']?([a-zA-Z]{2})(?:[-_][a-zA-Z]{2})?["'\s>]/gi)) {
     const l = m[1].toLowerCase();
-    if (KNOWN_LANGS.has(l)) langs.add(l);
+    if (ISO_639_1.has(l)) langs.add(l);
   }
   const base = hostOf(page.url);
   for (const m of html.matchAll(/href=["']([^"'#]+)["']/gi)) {
@@ -40,7 +47,7 @@ export function detectLanguages(page: Page): { primary: string; all: string[] } 
     }
     if (!sameSite(u.hostname, base)) continue;
     const seg = /^([a-z]{2})(?:[-_][a-z]{2})?$/.exec(u.pathname.split('/')[1]?.toLowerCase() ?? '')?.[1];
-    if (seg && KNOWN_LANGS.has(seg)) langs.add(seg);
+    if (seg && PATH_LANGS.has(seg)) langs.add(seg);
   }
   return { primary, all: [...langs].sort() };
 }
